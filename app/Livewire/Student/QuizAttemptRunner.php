@@ -7,11 +7,13 @@ namespace App\Livewire\Student;
 use App\Enums\QuestionType;
 use App\Enums\QuizAttemptStatus;
 use App\Enums\QuizShowAnswersPolicy;
+use App\Models\Guardian;
 use App\Models\Question;
 use App\Models\QuestionOption;
 use App\Models\Quiz;
 use App\Models\QuizAttempt;
 use App\Models\QuizAttemptAnswer;
+use App\Models\Student;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
@@ -71,6 +73,12 @@ class QuizAttemptRunner extends Component
 
     public bool $showQuitModal = false;
 
+    public ?int $selectedStudentId = null;
+
+    public bool $isParentAssisted = false;
+
+    public string $parentNotes = '';
+
     public string $errorMessage = '';
 
     public string $successMessage = '';
@@ -91,30 +99,62 @@ class QuizAttemptRunner extends Component
 
         $this->quiz = $quiz;
 
+        // Parent child initialization
+        if ($user->hasRole('parent')) {
+            $children = $this->getAvailableChildren();
+            $paramStudentId = request()->query('student') ?? request()->query('child');
+            if ($paramStudentId && $children->contains('id', (int) $paramStudentId)) {
+                $this->selectedStudentId = (int) $paramStudentId;
+            } elseif ($children->isNotEmpty()) {
+                $this->selectedStudentId = $children->first()->id;
+            }
+            $this->isParentAssisted = true;
+        } elseif ($quiz->isNursery()) {
+            $this->isParentAssisted = true;
+        }
+
         if ($attempt && $attempt->exists) {
             if ($attempt->quiz_id !== $quiz->id || $attempt->institution_id !== $institutionId) {
                 abort(404);
             }
 
-            // Verify user can view this attempt
-            if ((int) $attempt->user_id !== (int) $user->id && ! $user->hasAnyRole(['super_admin', 'admin', 'teacher'])) {
+            // Verify user can view this attempt (including parent viewing child's attempt)
+            $canView = (int) $attempt->user_id === (int) $user->id
+                || $user->hasAnyRole(['super_admin', 'admin', 'teacher'])
+                || ($user->hasRole('parent') && $this->getAvailableChildren()->contains('id', (int) $attempt->student_id));
+
+            if (! $canView) {
                 abort(403, __('You are not authorized to view this quiz attempt.'));
             }
 
             $this->attempt = $attempt;
+            if ($attempt->student_id) {
+                $this->selectedStudentId = $attempt->student_id;
+            }
+            $this->isParentAssisted = (bool) $attempt->is_parent_assisted;
+            $this->parentNotes = (string) ($attempt->parent_notes ?? '');
         } else {
-            // Check if student has an existing in-progress attempt
-            $activeAttempt = QuizAttempt::where('quiz_id', $quiz->id)
+            // Check if student or parent has an existing in-progress attempt
+            $attemptQuery = QuizAttempt::where('quiz_id', $quiz->id)
                 ->where('user_id', $user->id)
-                ->where('status', QuizAttemptStatus::InProgress)
-                ->latest()
-                ->first();
+                ->where('status', QuizAttemptStatus::InProgress);
+
+            if ($this->selectedStudentId) {
+                $attemptQuery->where('student_id', $this->selectedStudentId);
+            }
+
+            $activeAttempt = $attemptQuery->latest()->first();
 
             if ($activeAttempt) {
                 if ($activeAttempt->hasTimeExpired()) {
                     $activeAttempt->finalizeAttempt(true);
                 } else {
                     $this->attempt = $activeAttempt;
+                    if ($activeAttempt->student_id) {
+                        $this->selectedStudentId = $activeAttempt->student_id;
+                    }
+                    $this->isParentAssisted = (bool) $activeAttempt->is_parent_assisted;
+                    $this->parentNotes = (string) ($activeAttempt->parent_notes ?? '');
                 }
             }
         }
@@ -122,6 +162,59 @@ class QuizAttemptRunner extends Component
         if ($this->attempt && $this->attempt->isInProgress()) {
             $this->loadQuestionAt($this->activeQuestionIndex);
         }
+    }
+
+    /**
+     * Change selected child for parent-assisted attempt.
+     */
+    public function selectChild(int $studentId): void
+    {
+        $children = $this->getAvailableChildren();
+        if ($children->contains('id', $studentId)) {
+            $this->selectedStudentId = $studentId;
+
+            // Check if there is an in-progress attempt for this child
+            /** @var User $user */
+            $user = auth()->user();
+            $childAttempt = QuizAttempt::where('quiz_id', $this->quiz->id)
+                ->where('user_id', $user->id)
+                ->where('student_id', $studentId)
+                ->where('status', QuizAttemptStatus::InProgress)
+                ->latest()
+                ->first();
+
+            if ($childAttempt) {
+                if ($childAttempt->hasTimeExpired()) {
+                    $childAttempt->finalizeAttempt(true);
+                    $this->attempt = null;
+                } else {
+                    $this->attempt = $childAttempt;
+                    $this->loadQuestionAt(0);
+                }
+            } else {
+                $this->attempt = null;
+            }
+        }
+    }
+
+    /**
+     * @return Collection<int, Student>
+     */
+    public function getAvailableChildren(): Collection
+    {
+        /** @var User|null $user */
+        $user = auth()->user();
+        if (! $user || ! $user->hasRole('parent')) {
+            return new Collection;
+        }
+
+        /** @var Guardian|null $guardian */
+        $guardian = $user->guardian ?? Guardian::where('user_id', $user->id)->first();
+        if (! $guardian) {
+            return new Collection;
+        }
+
+        return $guardian->students()->with(['classes', 'photo'])->get();
     }
 
     /**
@@ -156,7 +249,7 @@ class QuizAttemptRunner extends Component
         }
 
         // 3. Max attempt limit check
-        if (! $this->quiz->canUserAttempt($user->id)) {
+        if (! $this->quiz->canUserAttempt($user->id, $this->selectedStudentId)) {
             $this->errorMessage = __('You have reached the maximum allowed attempts (:max) for this quiz.', [
                 'max' => $this->quiz->max_attempts ?? 1,
             ]);
@@ -214,18 +307,21 @@ class QuizAttemptRunner extends Component
             }
         }
 
-        $attemptNumber = $this->quiz->getAttemptsCountForUser($user->id) + 1;
+        $attemptNumber = $this->quiz->getAttemptsCountForUser($user->id, $this->selectedStudentId) + 1;
 
         $newAttempt = QuizAttempt::create([
             'institution_id' => $this->quiz->institution_id,
             'quiz_id' => $this->quiz->id,
             'user_id' => $user->id,
+            'student_id' => $this->selectedStudentId,
             'attempt_number' => $attemptNumber,
             'status' => QuizAttemptStatus::InProgress,
             'started_at' => now(),
             'question_order' => $questionIds,
             'options_order' => $optionsOrder,
             'time_spent_seconds' => 0,
+            'is_parent_assisted' => $this->isParentAssisted || $this->quiz->isNursery(),
+            'parent_notes' => $this->parentNotes ?: null,
         ]);
 
         // Pre-create answer records for the attempt
@@ -695,11 +791,18 @@ class QuizAttemptRunner extends Component
 
         $isTimedOut = $this->attempt->hasTimeExpired();
 
+        if ($this->parentNotes) {
+            $this->attempt->parent_notes = $this->parentNotes;
+            $this->attempt->save();
+        }
+
         $this->attempt->finalizeAttempt($isTimedOut);
-        $this->attempt = $this->attempt->fresh(['answers.question.options', 'quiz']);
+        $this->attempt = $this->attempt->fresh(['answers.question.options', 'quiz', 'student']);
         $this->showFinishModal = false;
 
-        $this->successMessage = __('Your quiz attempt has been submitted successfully.');
+        $this->successMessage = $this->quiz->isNursery()
+            ? __('Wonderful job! You completed the nursery game together! 🌟')
+            : __('Your quiz attempt has been submitted successfully.');
     }
 
     /**
@@ -875,6 +978,7 @@ class QuizAttemptRunner extends Component
             'options' => $this->getQuestionOptionsProperty(),
             'matchingPairs' => $this->getMatchingPairsProperty(),
             'showAnswers' => $this->shouldShowDetailedAnswers(),
+            'availableChildren' => $this->getAvailableChildren(),
         ]);
     }
 }

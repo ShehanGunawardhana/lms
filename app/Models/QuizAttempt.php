@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\QuestionType;
 use App\Enums\QuizAttemptStatus;
+use App\Livewire\Parent\ParentChildProgressView;
 use App\Services\QuizGrader;
 use App\Support\Traits\BelongsToInstitution;
 use Illuminate\Database\Eloquent\Collection;
@@ -20,6 +21,7 @@ use Illuminate\Support\Carbon;
  * @property int $institution_id
  * @property int $quiz_id
  * @property int $user_id
+ * @property int|null $student_id
  * @property int $attempt_number
  * @property QuizAttemptStatus $status
  * @property Carbon $started_at
@@ -32,6 +34,9 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $graded_at
  * @property int|null $graded_by
  * @property int $time_spent_seconds
+ * @property bool $is_parent_assisted
+ * @property string|null $reward_sticker
+ * @property string|null $parent_notes
  * @property array<int, int>|null $question_order
  * @property array<int|string, mixed>|null $options_order
  * @property Carbon|null $created_at
@@ -39,6 +44,7 @@ use Illuminate\Support\Carbon;
  * @property-read Institution|null $institution
  * @property-read Quiz|null $quiz
  * @property-read User|null $user
+ * @property-read Student|null $student
  * @property-read User|null $grader
  * @property-read Collection<int, QuizAttemptAnswer> $answers
  */
@@ -51,6 +57,7 @@ class QuizAttempt extends Model
         'institution_id',
         'quiz_id',
         'user_id',
+        'student_id',
         'attempt_number',
         'status',
         'started_at',
@@ -63,6 +70,9 @@ class QuizAttempt extends Model
         'graded_at',
         'graded_by',
         'time_spent_seconds',
+        'is_parent_assisted',
+        'reward_sticker',
+        'parent_notes',
         'question_order',
         'options_order',
     ];
@@ -85,6 +95,7 @@ class QuizAttempt extends Model
             'graded_at' => 'datetime',
             'graded_by' => 'integer',
             'time_spent_seconds' => 'integer',
+            'is_parent_assisted' => 'boolean',
             'question_order' => 'array',
             'options_order' => 'array',
         ];
@@ -104,6 +115,14 @@ class QuizAttempt extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    /**
+     * @return BelongsTo<Student, $this>
+     */
+    public function student(): BelongsTo
+    {
+        return $this->belongsTo(Student::class, 'student_id');
     }
 
     /**
@@ -134,10 +153,31 @@ class QuizAttempt extends Model
         return $this->status->isFinished();
     }
 
+    public function isParentAssisted(): bool
+    {
+        return (bool) $this->is_parent_assisted;
+    }
+
+    /**
+     * @return array{label: string, emoji: string, bg: string}|null
+     */
+    public function getRewardStickerData(): ?array
+    {
+        if (! $this->reward_sticker) {
+            return null;
+        }
+
+        return ParentChildProgressView::STICKERS[$this->reward_sticker] ?? [
+            'label' => 'Superstar!',
+            'emoji' => '🌟',
+            'bg' => 'bg-yellow-100 text-yellow-800 border-yellow-300',
+        ];
+    }
+
     public function getRemainingSeconds(): ?int
     {
         $this->loadMissing('quiz');
-        if (! $this->quiz || ! $this->quiz->time_limit_minutes) {
+        if (! $this->quiz || ! $this->quiz->time_limit_minutes || $this->quiz->isNursery()) {
             return null;
         }
 

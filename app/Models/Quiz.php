@@ -163,29 +163,37 @@ class Quiz extends Model
         return $this->hasMany(QuizAttempt::class, 'quiz_id')->latest('id');
     }
 
-    public function getAttemptsCountForUser(int $userId): int
+    public function getAttemptsCountForUser(int $userId, ?int $studentId = null): int
     {
-        return $this->attempts()->where('user_id', $userId)->where('status', '!=', QuizAttemptStatus::InProgress->value)->count();
+        $query = $this->attempts()->where('status', '!=', QuizAttemptStatus::InProgress->value);
+
+        if ($studentId !== null) {
+            $query->where('student_id', $studentId);
+        } else {
+            $query->where('user_id', $userId);
+        }
+
+        return $query->count();
     }
 
-    public function getRemainingAttemptsForUser(int $userId): ?int
+    public function getRemainingAttemptsForUser(int $userId, ?int $studentId = null): ?int
     {
         if (! $this->max_attempts) {
             return null; // Unlimited
         }
 
-        $completed = $this->getAttemptsCountForUser($userId);
+        $completed = $this->getAttemptsCountForUser($userId, $studentId);
 
         return max(0, $this->max_attempts - $completed);
     }
 
-    public function canUserAttempt(int $userId): bool
+    public function canUserAttempt(int $userId, ?int $studentId = null): bool
     {
         if (! $this->isAvailable()) {
             return false;
         }
 
-        $remaining = $this->getRemainingAttemptsForUser($userId);
+        $remaining = $this->getRemainingAttemptsForUser($userId, $studentId);
         if ($remaining !== null && $remaining <= 0) {
             return false;
         }

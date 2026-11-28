@@ -6,9 +6,12 @@ namespace App\Livewire\Parent;
 
 use App\Enums\ActivityStatus;
 use App\Enums\ActivitySubmissionStatus;
+use App\Enums\QuizMode;
+use App\Enums\QuizStatus;
 use App\Models\Activity;
 use App\Models\ActivitySubmission;
 use App\Models\Guardian;
+use App\Models\Quiz;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
@@ -232,6 +235,19 @@ class ParentChildProgressView extends Component
             ->orderByDesc('id')
             ->paginate(10);
 
+        /** @var Collection<int, Quiz> $nurseryQuizzes */
+        $nurseryQuizzes = Quiz::query()
+            ->where('institution_id', $currentChild->institution_id)
+            ->where('status', QuizStatus::Published)
+            ->where(function (Builder $q) use ($enrolledClassIds, $allActivities) {
+                $q->whereIn('class_id', $enrolledClassIds)
+                    ->orWhereIn('activity_id', $allActivities->pluck('id'))
+                    ->orWhere(fn (Builder $sq) => $sq->whereNull('class_id')->whereNull('activity_id')->where('mode', QuizMode::Nursery));
+            })
+            ->with(['attempts' => fn ($q) => $q->where('student_id', $currentChild->id)->latest('started_at')])
+            ->orderByDesc('id')
+            ->get();
+
         return view('livewire.parent.parent-child-progress-view', [
             'children' => $children,
             'currentChild' => $currentChild,
@@ -239,6 +255,7 @@ class ParentChildProgressView extends Component
             'stickersSubmissions' => $stickersSubmissions,
             'activities' => $activities,
             'stickersConfig' => self::STICKERS,
+            'nurseryQuizzes' => $nurseryQuizzes,
         ]);
     }
 }

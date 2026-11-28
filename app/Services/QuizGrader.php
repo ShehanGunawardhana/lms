@@ -274,7 +274,20 @@ class QuizGrader
 
         $percentage = $quizTotalMarks > 0 ? round(($totalScore / $quizTotalMarks) * 100, 2) : 0.0;
         $attempt->percentage = $percentage;
-        $attempt->passed = $percentage >= (float) $attempt->quiz->pass_percentage;
+        $attempt->passed = $attempt->quiz->isNursery() ? true : ($percentage >= (float) $attempt->quiz->pass_percentage);
+
+        // Assign friendly reward sticker for nursery quizzes
+        if ($attempt->quiz->isNursery() && empty($attempt->reward_sticker)) {
+            if ($percentage >= 99.0) {
+                $attempt->reward_sticker = 'superstar';
+            } elseif ($percentage >= 70.0) {
+                $attempt->reward_sticker = 'star';
+            } elseif ($percentage >= 50.0) {
+                $attempt->reward_sticker = 'creative';
+            } else {
+                $attempt->reward_sticker = 'welldone';
+            }
+        }
 
         $attempt->is_fully_graded = ! $hasPending;
         if ($attempt->is_fully_graded && ! $attempt->graded_at) {

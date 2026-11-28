@@ -454,41 +454,91 @@
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div class="p-5 rounded-3xl bg-white border border-slate-200 shadow-xs space-y-3">
-                            <div class="flex items-center justify-between">
-                                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800">
-                                    {{ __('Fruit & Counting Match') }}
-                                </span>
-                                <span class="text-xs font-bold text-emerald-600">✓ {{ __('Completed') }} (5/5)</span>
-                            </div>
-                            <h4 class="text-sm font-bold text-slate-900">{{ __('The Hungry Caterpillar Count Quiz') }}</h4>
-                            <p class="text-xs text-slate-600">
-                                {{ __('Audio read-aloud question with touch-to-pair fruit cards. Earned the Golden Apple sticker!') }}
-                            </p>
-                            <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                                <span>{{ __('Completed with Parent Assistance') }}</span>
-                                <span class="font-bold text-amber-600">⭐ 100%</span>
-                            </div>
-                        </div>
+                        @if (isset($nurseryQuizzes) && $nurseryQuizzes->isNotEmpty())
+                            @foreach ($nurseryQuizzes as $quizItem)
+                                @php
+                                    $attempt = $quizItem->attempts->first();
+                                    $isFinished = $attempt && $attempt->isFinished();
+                                    $sticker = $attempt ? $attempt->getRewardStickerData() : null;
+                                @endphp
+                                <div class="p-5 rounded-3xl bg-white border border-slate-200 shadow-xs space-y-3 flex flex-col justify-between">
+                                    <div class="space-y-2">
+                                        <div class="flex items-center justify-between">
+                                            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-100 text-purple-800">
+                                                {{ $quizItem->isNursery() ? __('Nursery Quiz') : __('Assessment') }}
+                                            </span>
+                                            @if ($isFinished)
+                                                <span class="text-xs font-bold text-emerald-600">✓ {{ __('Completed') }} ({{ $attempt->score }}/{{ $attempt->total_marks }})</span>
+                                            @else
+                                                <span class="text-xs font-bold text-brand-600">{{ __('Ready to Play') }}</span>
+                                            @endif
+                                        </div>
+                                        <h4 class="text-sm font-bold text-slate-900">{{ $quizItem->title }}</h4>
+                                        @if ($quizItem->description)
+                                            <p class="text-xs text-slate-600 line-clamp-2">
+                                                {{ $quizItem->description }}
+                                            </p>
+                                        @endif
 
-                        <div class="p-5 rounded-3xl bg-white border border-slate-200 shadow-xs space-y-3">
-                            <div class="flex items-center justify-between">
-                                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-100 text-blue-800">
-                                    {{ __('Shape & Color Recognition') }}
-                                </span>
-                                <span class="text-xs font-bold text-brand-600">{{ __('Available in Activity') }}</span>
+                                        @if ($sticker)
+                                            <div class="p-2.5 rounded-xl {{ $sticker['bg'] }} border flex items-center gap-2 text-xs font-black">
+                                                <span class="text-xl">{{ $sticker['emoji'] }}</span>
+                                                <span>{{ $sticker['label'] }} {{ __('Awarded') }}</span>
+                                            </div>
+                                        @endif
+                                    </div>
+
+                                    <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                                        <span>{{ $isFinished ? __('Completed with Parent Assistance') : __('Parent-Assisted Mode') }}</span>
+                                        @if ($isFinished)
+                                            <a href="{{ route('quizzes.attempt', ['quiz' => $quizItem->id, 'attempt' => $attempt->id]) }}" class="font-bold text-brand-600 hover:underline">
+                                                {{ __('View Summary') }} &rarr;
+                                            </a>
+                                        @else
+                                            <a href="{{ route('quizzes.show', ['quiz' => $quizItem->id, 'child' => $currentChild->id]) }}" class="font-bold text-brand-600 hover:underline">
+                                                {{ __('Start Game') }} &rarr;
+                                            </a>
+                                        @endif
+                                    </div>
+                                </div>
+                            @endforeach
+                        @else
+                            <div class="p-5 rounded-3xl bg-white border border-slate-200 shadow-xs space-y-3">
+                                <div class="flex items-center justify-between">
+                                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800">
+                                        {{ __('Fruit & Counting Match') }}
+                                    </span>
+                                    <span class="text-xs font-bold text-emerald-600">✓ {{ __('Completed') }} (5/5)</span>
+                                </div>
+                                <h4 class="text-sm font-bold text-slate-900">{{ __('The Hungry Caterpillar Count Quiz') }}</h4>
+                                <p class="text-xs text-slate-600">
+                                    {{ __('Audio read-aloud question with touch-to-pair fruit cards. Earned the Golden Apple sticker!') }}
+                                </p>
+                                <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                                    <span>{{ __('Completed with Parent Assistance') }}</span>
+                                    <span class="font-bold text-amber-600">⭐ 100%</span>
+                                </div>
                             </div>
-                            <h4 class="text-sm font-bold text-slate-900">{{ __('Autumn Shapes & Leaf Sorting Game') }}</h4>
-                            <p class="text-xs text-slate-600">
-                                {{ __('Picture matching game: drag circles, triangles, and autumn leaf colors.') }}
-                            </p>
-                            <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                                <span>{{ __('Estimated time: 5 mins') }}</span>
-                                <a href="{{ route('parent.activities') }}" class="font-bold text-brand-600 hover:underline">
-                                    {{ __('Open Game') }} &rarr;
-                                </a>
+
+                            <div class="p-5 rounded-3xl bg-white border border-slate-200 shadow-xs space-y-3">
+                                <div class="flex items-center justify-between">
+                                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-100 text-blue-800">
+                                        {{ __('Shape & Color Recognition') }}
+                                    </span>
+                                    <span class="text-xs font-bold text-brand-600">{{ __('Available in Activity') }}</span>
+                                </div>
+                                <h4 class="text-sm font-bold text-slate-900">{{ __('Autumn Shapes & Leaf Sorting Game') }}</h4>
+                                <p class="text-xs text-slate-600">
+                                    {{ __('Picture matching game: drag circles, triangles, and autumn leaf colors.') }}
+                                </p>
+                                <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                                    <span>{{ __('Estimated time: 5 mins') }}</span>
+                                    <a href="{{ route('parent.activities') }}" class="font-bold text-brand-600 hover:underline">
+                                        {{ __('Open Game') }} &rarr;
+                                    </a>
+                                </div>
                             </div>
-                        </div>
+                        @endif
                     </div>
                 </div>
             @endif

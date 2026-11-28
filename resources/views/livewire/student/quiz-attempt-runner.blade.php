@@ -1,7 +1,8 @@
 <div class="py-6 sm:py-8 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
      x-data="quizRunner({
          remainingSeconds: {{ $remainingSeconds !== null ? (int) $remainingSeconds : 'null' }},
-         isFinished: {{ ($attempt && $attempt->isFinished()) ? 'true' : 'false' }}
+         isFinished: {{ ($attempt && $attempt->isFinished()) ? 'true' : 'false' }},
+         isNursery: {{ $quiz->isNursery() ? 'true' : 'false' }}
      })">
 
     {{-- Error / Success Alerts --}}
@@ -31,13 +32,13 @@
 
     {{-- VIEW 1: INTRO / PRE-ATTEMPT OVERVIEW SCREEN --}}
     @if (! $attempt || (! $attempt->isInProgress() && ! $attempt->isFinished()))
-        <div class="bg-white dark:bg-zinc-800 rounded-2xl shadow-sm border border-zinc-200 dark:border-zinc-700 overflow-hidden">
-            <div class="p-6 sm:p-8 border-b border-zinc-200 dark:border-zinc-700 bg-gradient-to-r from-primary-500/10 via-transparent to-primary-500/5">
+        <div class="bg-white dark:bg-zinc-800 rounded-3xl shadow-sm border {{ $quiz->isNursery() ? 'border-amber-300 dark:border-amber-700' : 'border-zinc-200 dark:border-zinc-700' }} overflow-hidden">
+            <div class="p-6 sm:p-8 border-b {{ $quiz->isNursery() ? 'border-amber-200 dark:border-amber-700 bg-gradient-to-r from-amber-400/20 via-yellow-200/20 to-amber-300/10' : 'border-zinc-200 dark:border-zinc-700 bg-gradient-to-r from-primary-500/10 via-transparent to-primary-500/5' }}">
                 <div class="flex flex-wrap items-center justify-between gap-4">
                     <div>
                         <div class="flex items-center gap-2 mb-2">
-                            <span class="px-2.5 py-1 text-xs font-semibold rounded-full bg-primary-100 text-primary-800 dark:bg-primary-900/50 dark:text-primary-300">
-                                {{ $quiz->mode->label() }}
+                            <span class="px-3 py-1 text-xs font-black rounded-full {{ $quiz->isNursery() ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-primary-100 text-primary-800 dark:bg-primary-900/50 dark:text-primary-300' }}">
+                                {{ $quiz->isNursery() ? '🧸 ' . __('Nursery Game & Quiz') : $quiz->mode->label() }}
                             </span>
                             @if ($quiz->code)
                                 <span class="text-xs font-mono text-zinc-500 dark:text-zinc-400">
@@ -45,7 +46,7 @@
                                 </span>
                             @endif
                         </div>
-                        <h1 class="text-2xl sm:text-3xl font-bold text-zinc-900 dark:text-zinc-100">
+                        <h1 class="text-2xl sm:text-3xl font-black text-zinc-900 dark:text-zinc-100">
                             {{ $quiz->title }}
                         </h1>
                     </div>
@@ -56,6 +57,47 @@
                         {{ $quiz->description }}
                     </p>
                 @endif
+
+                {{-- Parent Child Selector for Nursery Mode / Parents --}}
+                @if ($availableChildren->isNotEmpty())
+                    <div class="mt-6 p-5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 space-y-3">
+                        <div class="flex items-center gap-2 text-xs sm:text-sm font-black text-amber-950 dark:text-amber-200">
+                            <span class="text-lg">👨‍👧</span>
+                            <span>{{ __('Who is playing this quiz today?') }}</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                            @foreach ($availableChildren as $child)
+                                <button type="button"
+                                        wire:click="selectChild({{ $child->id }})"
+                                        class="p-3.5 rounded-xl border-2 text-left transition flex items-center justify-between {{ $selectedStudentId === (int) $child->id ? 'border-amber-500 bg-white dark:bg-zinc-800 ring-2 ring-amber-400 font-bold shadow-sm' : 'border-amber-200 dark:border-zinc-700 bg-amber-50/50 dark:bg-zinc-800/40 hover:bg-white dark:hover:bg-zinc-700' }}">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-10 h-10 rounded-full bg-amber-200 text-amber-900 font-black flex items-center justify-center text-sm">
+                                            {{ substr($child->first_name, 0, 1) }}
+                                        </div>
+                                        <div>
+                                            <div class="text-sm font-bold text-zinc-900 dark:text-zinc-100">{{ $child->first_name }} {{ $child->last_name }}</div>
+                                            <div class="text-xs text-zinc-500">{{ $child->classes->first()?->title ?? __('Nursery Group') }}</div>
+                                        </div>
+                                    </div>
+                                    @if ($selectedStudentId === (int) $child->id)
+                                        <span class="text-amber-600 font-black text-base">✓</span>
+                                    @endif
+                                </button>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+
+                {{-- Parent Assistance Guide Box --}}
+                @if ($quiz->isNursery())
+                    <div class="mt-4 p-4 rounded-2xl bg-amber-100/70 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 flex items-start gap-3">
+                        <span class="text-2xl flex-shrink-0">🧸</span>
+                        <div class="text-xs sm:text-sm text-amber-950 dark:text-amber-200 leading-relaxed">
+                            <strong>{{ __('Parent-Assisted Nursery Mode:') }}</strong>
+                            {{ __('No time limits or pressure! Read questions together with your child, tap 🔊 to listen aloud, and let them touch the large colorful pictures. Every completed attempt earns a celebration sticker!') }}
+                        </div>
+                    </div>
+                @endif
             </div>
 
             {{-- Quiz Rules & Parameters Grid --}}
@@ -65,7 +107,11 @@
                         {{ __('Time Limit') }}
                     </div>
                     <div class="mt-1 text-lg font-bold text-zinc-900 dark:text-zinc-100">
-                        {{ $quiz->time_limit_minutes ? __(':min minutes', ['min' => $quiz->time_limit_minutes]) : __('No limit') }}
+                        @if ($quiz->isNursery())
+                            <span class="text-amber-600 dark:text-amber-400">⭐ {{ __('No Timer (Child Pace)') }}</span>
+                        @else
+                            {{ $quiz->time_limit_minutes ? __(':min minutes', ['min' => $quiz->time_limit_minutes]) : __('No limit') }}
+                        @endif
                     </div>
                 </div>
 
@@ -83,7 +129,11 @@
                         {{ __('Total Marks') }}
                     </div>
                     <div class="mt-1 text-lg font-bold text-zinc-900 dark:text-zinc-100">
-                        {{ $quiz->total_marks }} <span class="text-xs font-normal text-zinc-500">({{ __('Pass: :pass%', ['pass' => $quiz->pass_percentage]) }})</span>
+                        @if ($quiz->isNursery())
+                            {{ $quiz->total_marks }} <span class="text-xs font-normal text-amber-600 dark:text-amber-400">({{ __('Friendly Feedback') }})</span>
+                        @else
+                            {{ $quiz->total_marks }} <span class="text-xs font-normal text-zinc-500">({{ __('Pass: :pass%', ['pass' => $quiz->pass_percentage]) }})</span>
+                        @endif
                     </div>
                 </div>
 
@@ -93,7 +143,7 @@
                     </div>
                     <div class="mt-1 text-lg font-bold text-zinc-900 dark:text-zinc-100">
                         @php
-                            $attemptsTaken = $quiz->getAttemptsCountForUser(auth()->id());
+                            $attemptsTaken = $quiz->getAttemptsCountForUser(auth()->id(), $selectedStudentId);
                         @endphp
                         {{ $attemptsTaken }} / {{ $quiz->max_attempts ? $quiz->max_attempts : '∞' }}
                     </div>
@@ -122,15 +172,15 @@
 
                 {{-- Action button --}}
                 <div class="pt-4 flex flex-wrap items-center justify-between gap-4">
-                    @if ($quiz->isAvailable() && $quiz->canUserAttempt(auth()->id()))
+                    @if ($quiz->isAvailable() && $quiz->canUserAttempt(auth()->id(), $selectedStudentId))
                         <button type="button"
                                 wire:click="startAttempt"
-                                class="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-semibold shadow-sm transition">
-                            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                class="inline-flex items-center gap-2 px-8 py-4 rounded-2xl font-black text-white shadow-md transition transform active:scale-95 {{ $quiz->isNursery() ? 'bg-amber-500 hover:bg-amber-600 shadow-amber-500/30 text-lg' : 'bg-primary-600 hover:bg-primary-700 text-base' }}">
+                            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                             </svg>
-                            <span>{{ $attemptsTaken > 0 ? __('Retake Quiz') : __('Start Quiz') }}</span>
+                            <span>{{ $quiz->isNursery() ? __('Start Game with Child! 🌟') : ($attemptsTaken > 0 ? __('Retake Quiz') : __('Start Quiz')) }}</span>
                         </button>
                     @elseif (! $quiz->isAvailable())
                         <div class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-700 text-zinc-500 dark:text-zinc-400 text-sm font-medium">
@@ -220,53 +270,104 @@
     @elseif ($attempt->isInProgress())
         <div class="space-y-6">
             {{-- Top Sticky Control Bar --}}
-            <div class="sticky top-16 z-20 bg-white/95 dark:bg-zinc-800/95 backdrop-blur-md border border-zinc-200 dark:border-zinc-700 rounded-2xl shadow-sm p-4 flex flex-wrap items-center justify-between gap-4">
-                <div class="flex items-center gap-3">
-                    <span class="px-3 py-1 text-xs font-bold rounded-lg bg-primary-100 text-primary-800 dark:bg-primary-900/50 dark:text-primary-300">
-                        {{ __('Question :current of :total', [
-                            'current' => $activeQuestionIndex + 1,
-                            'total' => $navigatorData['total'],
-                        ]) }}
-                    </span>
-                    <h2 class="text-base sm:text-lg font-bold text-zinc-900 dark:text-zinc-100 truncate max-w-xs sm:max-w-md">
-                        {{ $quiz->title }}
-                    </h2>
-                </div>
-
-                {{-- Countdown Timer (Alpine.js) --}}
-                <div class="flex items-center gap-4">
-                    <div class="flex items-center gap-2 px-3.5 py-1.5 rounded-xl border font-mono text-sm font-semibold transition"
-                         :class="{
-                             'bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/50 dark:border-rose-700 dark:text-rose-300 animate-pulse': isCritical,
-                             'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/50 dark:border-amber-700 dark:text-amber-300': isWarning && !isCritical,
-                             'bg-zinc-100 text-zinc-800 border-zinc-200 dark:bg-zinc-700/60 dark:border-zinc-600 dark:text-zinc-200': !isWarning && !isCritical
-                         }">
-                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                        <span x-text="formattedTime">{{ __('No limit') }}</span>
+            @if ($quiz->isNursery())
+                <div class="sticky top-16 z-20 bg-amber-50/95 dark:bg-amber-950/95 backdrop-blur-md border-2 border-amber-300 dark:border-amber-700 rounded-3xl shadow-sm p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+                    <div class="flex items-center gap-3">
+                        <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-200/80 dark:bg-amber-900/60 border border-amber-300 dark:border-amber-700">
+                            @foreach ($navigatorData['items'] as $it)
+                                @if ($it['is_active'])
+                                    <span class="text-base animate-bounce" title="Current Question">🌟</span>
+                                @elseif ($it['is_answered'])
+                                    <span class="text-sm text-amber-600 dark:text-amber-400" title="Answered">⭐</span>
+                                @else
+                                    <span class="text-sm text-amber-300 dark:text-amber-800" title="Upcoming">⚪</span>
+                                @endif
+                            @endforeach
+                        </div>
+                        <span class="text-sm sm:text-base font-black text-amber-950 dark:text-amber-100">
+                            {{ __('Question :current of :total 🎈', ['current' => $activeQuestionIndex + 1, 'total' => $navigatorData['total']]) }}
+                        </span>
                     </div>
 
-                    {{-- Finish & Submit Trigger Button --}}
-                    <button type="button"
-                            wire:click="$set('showFinishModal', true)"
-                            class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
-                        {{ __('Review & Finish') }}
-                    </button>
+                    <div class="flex items-center gap-3">
+                        <button type="button"
+                                x-on:click="speakText('{{ addslashes(strip_tags($currentQuestion->question_text ?? '')) }}')"
+                                class="px-4 py-2 rounded-2xl bg-amber-400 hover:bg-amber-500 text-amber-950 font-black text-xs sm:text-sm flex items-center gap-2 shadow-xs transition active:scale-95"
+                                :class="{ 'ring-4 ring-amber-300 animate-pulse': isSpeaking }">
+                            <span class="text-lg">🔊</span>
+                            <span x-text="isSpeaking ? '{{ __('Reading...') }}' : '{{ __('Read Aloud') }}'">{{ __('Read Aloud') }}</span>
+                        </button>
+
+                        <button type="button"
+                                wire:click="$set('showFinishModal', true)"
+                                class="px-5 py-2 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs sm:text-sm font-black shadow-sm transition">
+                            {{ __('Finish Game 🎉') }}
+                        </button>
+                    </div>
                 </div>
-            </div>
+            @else
+                <div class="sticky top-16 z-20 bg-white/95 dark:bg-zinc-800/95 backdrop-blur-md border border-zinc-200 dark:border-zinc-700 rounded-2xl shadow-sm p-4 flex flex-wrap items-center justify-between gap-4">
+                    <div class="flex items-center gap-3">
+                        <span class="px-3 py-1 text-xs font-bold rounded-lg bg-primary-100 text-primary-800 dark:bg-primary-900/50 dark:text-primary-300">
+                            {{ __('Question :current of :total', [
+                                'current' => $activeQuestionIndex + 1,
+                                'total' => $navigatorData['total'],
+                            ]) }}
+                        </span>
+                        <h2 class="text-base sm:text-lg font-bold text-zinc-900 dark:text-zinc-100 truncate max-w-xs sm:max-w-md">
+                            {{ $quiz->title }}
+                        </h2>
+                    </div>
+
+                    {{-- Countdown Timer (Alpine.js) --}}
+                    <div class="flex items-center gap-4">
+                        <div class="flex items-center gap-2 px-3.5 py-1.5 rounded-xl border font-mono text-sm font-semibold transition"
+                             :class="{
+                                 'bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/50 dark:border-rose-700 dark:text-rose-300 animate-pulse': isCritical,
+                                 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/50 dark:border-amber-700 dark:text-amber-300': isWarning && !isCritical,
+                                 'bg-zinc-100 text-zinc-800 border-zinc-200 dark:bg-zinc-700/60 dark:border-zinc-600 dark:text-zinc-200': !isWarning && !isCritical
+                             }">
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            <span x-text="formattedTime">{{ __('No limit') }}</span>
+                        </div>
+
+                        {{-- Finish & Submit Trigger Button --}}
+                        <button type="button"
+                                wire:click="$set('showFinishModal', true)"
+                                class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+                            {{ __('Review & Finish') }}
+                        </button>
+                    </div>
+                </div>
+            @endif
 
             {{-- Main Layout: Question Area + Question Navigator Sidebar --}}
             <div class="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start">
                 {{-- Question Card (Cols 1-3) --}}
                 <div class="lg:col-span-3 space-y-6">
+                    {{-- Friendly Encouragement Toast (Nursery) --}}
+                    @if ($quiz->isNursery())
+                        <div x-show="encouragementText"
+                             x-transition:enter="transition ease-out duration-300"
+                             x-transition:enter-start="opacity-0 transform -translate-y-2 scale-95"
+                             x-transition:enter-end="opacity-100 transform translate-y-0 scale-100"
+                             x-transition:leave="transition ease-in duration-200"
+                             x-transition:leave-start="opacity-100"
+                             x-transition:leave-end="opacity-0"
+                             class="p-4 rounded-3xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-400 text-amber-950 font-black text-center text-xl shadow-lg border-2 border-amber-300 animate-pulse"
+                             x-text="encouragementText">
+                        </div>
+                    @endif
+
                     @if ($currentQuestion)
-                        <div class="bg-white dark:bg-zinc-800 rounded-2xl shadow-sm border border-zinc-200 dark:border-zinc-700 p-6 sm:p-8 space-y-6">
+                        <div class="bg-white dark:bg-zinc-800 rounded-3xl shadow-sm border {{ $quiz->isNursery() ? 'border-4 border-amber-300 dark:border-amber-700/80 p-6 sm:p-10' : 'border border-zinc-200 dark:border-zinc-700 p-6 sm:p-8' }} space-y-6">
                             {{-- Question Header --}}
                             <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-zinc-100 dark:border-zinc-700/60">
                                 <div class="flex items-center gap-2">
-                                    <span class="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-md bg-zinc-100 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-300">
-                                        {{ $currentQuestion->type->label() }}
+                                    <span class="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-md {{ $quiz->isNursery() ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-zinc-100 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-300' }}">
+                                        {{ $quiz->isNursery() ? '🧸 ' . $currentQuestion->type->label() : $currentQuestion->type->label() }}
                                     </span>
                                     <span class="text-xs text-zinc-500 dark:text-zinc-400">
                                         {{ __('Marks: :marks', ['marks' => $currentQuestion->default_marks]) }}
@@ -279,71 +380,137 @@
                                 </div>
 
                                 {{-- Flag for Review Toggle --}}
-                                <button type="button"
-                                        wire:click="toggleFlag"
-                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition {{ $isFlagged ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 text-amber-700 dark:text-amber-300' : 'bg-zinc-50 dark:bg-zinc-700/50 border-zinc-200 dark:border-zinc-600 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100' }}">
-                                    <svg class="w-4 h-4 {{ $isFlagged ? 'fill-current text-amber-500' : '' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9" />
-                                    </svg>
-                                    <span>{{ $isFlagged ? __('Flagged for Review') : __('Flag for Review') }}</span>
-                                </button>
+                                @if (! $quiz->isNursery())
+                                    <button type="button"
+                                            wire:click="toggleFlag"
+                                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition {{ $isFlagged ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 text-amber-700 dark:text-amber-300' : 'bg-zinc-50 dark:bg-zinc-700/50 border-zinc-200 dark:border-zinc-600 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100' }}">
+                                        <svg class="w-4 h-4 {{ $isFlagged ? 'fill-current text-amber-500' : '' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9" />
+                                        </svg>
+                                        <span>{{ $isFlagged ? __('Flagged for Review') : __('Flag for Review') }}</span>
+                                    </button>
+                                @endif
                             </div>
 
                             {{-- Question Prompt --}}
-                            <div class="text-base sm:text-lg text-zinc-900 dark:text-zinc-100 font-medium leading-relaxed">
-                                {!! nl2br(e($currentQuestion->question_text)) !!}
-                            </div>
-
-                            {{-- Question Media (Image / Audio) --}}
-                            @if ($currentQuestion->image_path)
-                                <div class="rounded-xl overflow-hidden border border-zinc-200 dark:border-zinc-700 max-w-lg bg-zinc-50 dark:bg-zinc-900/50">
-                                    <img src="{{ Storage::url($currentQuestion->image_path) }}"
-                                         alt="Question Diagram"
-                                         class="w-full h-auto max-h-80 object-contain mx-auto" />
+                            @if ($quiz->isNursery())
+                                <div class="flex items-start justify-between gap-4">
+                                    <div class="text-2xl sm:text-3xl lg:text-4xl text-amber-950 dark:text-amber-100 font-black leading-snug">
+                                        {!! nl2br(e($currentQuestion->question_text)) !!}
+                                    </div>
+                                    <button type="button"
+                                            x-on:click="speakText('{{ addslashes(strip_tags($currentQuestion->question_text)) }}')"
+                                            class="flex-shrink-0 p-3.5 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200 text-2xl shadow-xs transition active:scale-95"
+                                            title="{{ __('Read question aloud') }}">
+                                        🔊
+                                    </button>
+                                </div>
+                            @else
+                                <div class="text-base sm:text-lg text-zinc-900 dark:text-zinc-100 font-medium leading-relaxed">
+                                    {!! nl2br(e($currentQuestion->question_text)) !!}
                                 </div>
                             @endif
 
-                            @if ($currentQuestion->audio_path)
-                                <div class="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-900/40 border border-zinc-200 dark:border-zinc-700 max-w-md">
-                                    <div class="text-xs font-semibold text-zinc-500 dark:text-zinc-400 mb-2 flex items-center gap-1.5">
-                                        <svg class="w-4 h-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
-                                        </svg>
-                                        {{ __('Audio Prompt (Listen carefully)') }}
-                                    </div>
-                                    <audio controls class="w-full">
-                                        <source src="{{ Storage::url($currentQuestion->audio_path) }}">
-                                        {{ __('Your browser does not support audio playback.') }}
-                                    </audio>
+                            {{-- Question Media (Image / Audio) --}}
+                            @php
+                                $qImageUrl = $currentQuestion->getImageUrl();
+                                $qAudioUrl = $currentQuestion->getAudioUrl();
+                            @endphp
+                            @if ($qImageUrl)
+                                <div class="{{ $quiz->isNursery() ? 'rounded-3xl border-4 border-amber-200 dark:border-amber-700 max-w-xl mx-auto bg-amber-50/40 p-2 shadow-sm' : 'rounded-xl border border-zinc-200 dark:border-zinc-700 max-w-lg bg-zinc-50 dark:bg-zinc-900/50' }} overflow-hidden">
+                                    <img src="{{ $qImageUrl }}"
+                                         alt="Question Diagram"
+                                         class="w-full h-auto {{ $quiz->isNursery() ? 'max-h-96' : 'max-h-80' }} object-contain mx-auto rounded-2xl" />
                                 </div>
+                            @endif
+
+                            @if ($qAudioUrl)
+                                @if ($quiz->isNursery())
+                                    <div class="p-4 rounded-2xl bg-amber-100/70 dark:bg-amber-950/40 border border-amber-300 flex items-center justify-between gap-4">
+                                        <div class="flex items-center gap-3">
+                                            <span class="text-2xl">🎵</span>
+                                            <div>
+                                                <div class="text-xs font-bold text-amber-950 dark:text-amber-200">{{ __('Audio Story Prompt') }}</div>
+                                                <div class="text-2xs text-amber-700 dark:text-amber-300">{{ __('Listen to the friendly teacher prompt') }}</div>
+                                            </div>
+                                        </div>
+                                        <audio controls class="max-w-xs">
+                                            <source src="{{ $qAudioUrl }}">
+                                        </audio>
+                                    </div>
+                                @else
+                                    <div class="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-900/40 border border-zinc-200 dark:border-zinc-700 max-w-md">
+                                        <div class="text-xs font-semibold text-zinc-500 dark:text-zinc-400 mb-2 flex items-center gap-1.5">
+                                            <svg class="w-4 h-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                                            </svg>
+                                            {{ __('Audio Prompt (Listen carefully)') }}
+                                        </div>
+                                        <audio controls class="w-full">
+                                            <source src="{{ $qAudioUrl }}">
+                                            {{ __('Your browser does not support audio playback.') }}
+                                        </audio>
+                                    </div>
+                                @endif
                             @endif
 
                             {{-- DEDICATED INPUT CONTROLS BY QUESTION TYPE --}}
                             <div class="pt-4 border-t border-zinc-100 dark:border-zinc-700/60">
                                 {{-- 1. Single Choice --}}
                                 @if ($currentQuestion->type === \App\Enums\QuestionType::SingleChoice)
-                                    <div class="space-y-3">
-                                        @foreach ($options as $opt)
-                                            <label wire:click="selectSingleOption({{ $opt->id }})"
-                                                   class="flex items-start gap-3 p-4 rounded-xl border cursor-pointer transition {{ $selectedOptionId === (int) $opt->id ? 'border-primary-500 bg-primary-50/60 dark:bg-primary-950/30 ring-2 ring-primary-500/30' : 'border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-700/40' }}">
-                                                <input type="radio"
-                                                       name="active_single_option"
-                                                       value="{{ $opt->id }}"
-                                                       {{ $selectedOptionId === (int) $opt->id ? 'checked' : '' }}
-                                                       class="mt-1 h-4 w-4 text-primary-600 focus:ring-primary-500 border-zinc-300 dark:border-zinc-600" />
-                                                <div class="flex-1">
-                                                    <span class="text-sm sm:text-base font-medium text-zinc-900 dark:text-zinc-100">
-                                                        {{ $opt->option_text }}
-                                                    </span>
-                                                    @if ($opt->image_path)
-                                                        <div class="mt-2 max-w-xs">
-                                                            <img src="{{ Storage::url($opt->image_path) }}" alt="Option image" class="rounded-lg max-h-32 object-contain" />
+                                    @if ($quiz->isNursery())
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                                            @foreach ($options as $opt)
+                                                <div wire:click="selectSingleOption({{ $opt->id }}); triggerEncouragement()"
+                                                     class="relative p-6 sm:p-8 rounded-3xl border-4 text-left transition transform active:scale-95 cursor-pointer shadow-md flex items-center justify-between min-h-[5.5rem] {{ $selectedOptionId === (int) $opt->id ? 'border-amber-500 bg-amber-100 dark:bg-amber-950/60 ring-4 ring-amber-300 dark:ring-amber-700 text-amber-950 dark:text-amber-100 shadow-xl' : 'border-amber-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:border-amber-400 text-zinc-900 dark:text-zinc-100' }}">
+                                                    <div class="flex items-center gap-4">
+                                                        <div class="w-11 h-11 rounded-2xl border-2 flex items-center justify-center font-black text-lg {{ $selectedOptionId === (int) $opt->id ? 'bg-amber-500 text-white border-amber-600' : 'bg-amber-50 border-amber-300 text-amber-800' }}">
+                                                            {{ $selectedOptionId === (int) $opt->id ? '✓' : '⭐' }}
                                                         </div>
-                                                    @endif
+                                                        <div>
+                                                            <span class="text-xl sm:text-2xl font-black">
+                                                                {{ $opt->option_text }}
+                                                            </span>
+                                                            @if ($opt->image_path)
+                                                                <div class="mt-3 max-w-xs">
+                                                                    <img src="{{ Storage::url($opt->image_path) }}" alt="Option image" class="rounded-2xl max-h-40 object-contain" />
+                                                                </div>
+                                                            @endif
+                                                        </div>
+                                                    </div>
+                                                    <button type="button"
+                                                            x-on:click.stop="speakText('{{ addslashes($opt->option_text ?? '') }}')"
+                                                            class="p-2.5 rounded-xl bg-amber-200/60 hover:bg-amber-300 text-amber-900 text-lg flex-shrink-0"
+                                                            title="{{ __('Read option aloud') }}">
+                                                        🔊
+                                                    </button>
                                                 </div>
-                                            </label>
-                                        @endforeach
-                                    </div>
+                                            @endforeach
+                                        </div>
+                                    @else
+                                        <div class="space-y-3">
+                                            @foreach ($options as $opt)
+                                                <label wire:click="selectSingleOption({{ $opt->id }})"
+                                                       class="flex items-start gap-3 p-4 rounded-xl border cursor-pointer transition {{ $selectedOptionId === (int) $opt->id ? 'border-primary-500 bg-primary-50/60 dark:bg-primary-950/30 ring-2 ring-primary-500/30' : 'border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-700/40' }}">
+                                                    <input type="radio"
+                                                           name="active_single_option"
+                                                           value="{{ $opt->id }}"
+                                                           {{ $selectedOptionId === (int) $opt->id ? 'checked' : '' }}
+                                                           class="mt-1 h-4 w-4 text-primary-600 focus:ring-primary-500 border-zinc-300 dark:border-zinc-600" />
+                                                    <div class="flex-1">
+                                                        <span class="text-sm sm:text-base font-medium text-zinc-900 dark:text-zinc-100">
+                                                            {{ $opt->option_text }}
+                                                        </span>
+                                                        @if ($opt->image_path)
+                                                            <div class="mt-2 max-w-xs">
+                                                                <img src="{{ Storage::url($opt->image_path) }}" alt="Option image" class="rounded-lg max-h-32 object-contain" />
+                                                            </div>
+                                                        @endif
+                                                    </div>
+                                                </label>
+                                            @endforeach
+                                        </div>
+                                    @endif
 
                                 {{-- 2. Multiple Choice --}}
                                 @elseif ($currentQuestion->type === \App\Enums\QuestionType::MultipleChoice)
@@ -377,50 +544,103 @@
 
                                 {{-- 3. True / False --}}
                                 @elseif ($currentQuestion->type === \App\Enums\QuestionType::TrueFalse)
-                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                        @foreach ($options as $opt)
-                                            <button type="button"
-                                                    wire:click="selectSingleOption({{ $opt->id }})"
-                                                    class="p-6 rounded-2xl border-2 text-center transition flex flex-col items-center justify-center gap-2 {{ $selectedOptionId === (int) $opt->id ? 'border-primary-500 bg-primary-50 dark:bg-primary-950/40 ring-2 ring-primary-500/30 text-primary-800 dark:text-primary-200 font-bold' : 'border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-700/50 text-zinc-700 dark:text-zinc-300 font-semibold' }}">
-                                                <span class="text-xl sm:text-2xl">
-                                                    {{ $opt->option_text }}
-                                                </span>
-                                            </button>
-                                        @endforeach
-                                    </div>
+                                    @if ($quiz->isNursery())
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                                            @foreach ($options as $opt)
+                                                <button type="button"
+                                                        wire:click="selectSingleOption({{ $opt->id }}); triggerEncouragement()"
+                                                        class="p-6 sm:p-8 rounded-3xl border-4 text-center transition flex flex-col items-center justify-center gap-3 transform active:scale-95 shadow-md min-h-[5.5rem] {{ $selectedOptionId === (int) $opt->id ? 'border-amber-500 bg-amber-100 dark:bg-amber-950/60 ring-4 ring-amber-300 text-amber-950 dark:text-amber-100 font-black shadow-xl' : 'border-amber-200 dark:border-zinc-700 hover:border-amber-400 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 font-bold' }}">
+                                                    <span class="text-4xl">
+                                                        {{ strtolower($opt->option_text) === 'true' || strtolower($opt->option_text) === 'yes' ? '👍' : '👎' }}
+                                                    </span>
+                                                    <span class="text-2xl font-black">
+                                                        {{ $opt->option_text }}
+                                                    </span>
+                                                </button>
+                                            @endforeach
+                                        </div>
+                                    @else
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                            @foreach ($options as $opt)
+                                                <button type="button"
+                                                        wire:click="selectSingleOption({{ $opt->id }})"
+                                                        class="p-6 rounded-2xl border-2 text-center transition flex flex-col items-center justify-center gap-2 {{ $selectedOptionId === (int) $opt->id ? 'border-primary-500 bg-primary-50 dark:bg-primary-950/40 ring-2 ring-primary-500/30 text-primary-800 dark:text-primary-200 font-bold' : 'border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-700/50 text-zinc-700 dark:text-zinc-300 font-semibold' }}">
+                                                    <span class="text-xl sm:text-2xl">
+                                                        {{ $opt->option_text }}
+                                                    </span>
+                                                </button>
+                                            @endforeach
+                                        </div>
+                                    @endif
 
                                 {{-- 4. Picture Choice --}}
                                 @elseif ($currentQuestion->type === \App\Enums\QuestionType::PictureChoice)
-                                    <div>
-                                        <p class="text-xs font-semibold text-zinc-500 dark:text-zinc-400 mb-3">
-                                            {{ __('Click on the picture that best answers the question:') }}
-                                        </p>
-                                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
-                                            @foreach ($options as $opt)
-                                                <div wire:click="selectSingleOption({{ $opt->id }})"
-                                                     class="cursor-pointer rounded-2xl border-2 overflow-hidden transition flex flex-col {{ $selectedOptionId === (int) $opt->id ? 'border-primary-500 ring-4 ring-primary-500/20 shadow-md' : 'border-zinc-200 dark:border-zinc-700 hover:border-zinc-300' }}">
-                                                    <div class="aspect-video sm:aspect-square bg-zinc-100 dark:bg-zinc-900 flex items-center justify-center p-2">
-                                                        @if ($opt->image_path)
-                                                            <img src="{{ Storage::url($opt->image_path) }}" alt="{{ $opt->option_text }}" class="w-full h-full object-contain" />
-                                                        @else
-                                                            <svg class="w-10 h-10 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                                                            </svg>
-                                                        @endif
+                                    @if ($quiz->isNursery())
+                                        <div>
+                                            <p class="text-sm sm:text-base font-bold text-amber-900 dark:text-amber-200 mb-4 flex items-center gap-2">
+                                                <span class="text-xl">👆</span>
+                                                <span>{{ __('Touch or click your favorite answer picture:') }}</span>
+                                            </p>
+                                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-6">
+                                                @foreach ($options as $opt)
+                                                    <div wire:click="selectSingleOption({{ $opt->id }}); triggerEncouragement()"
+                                                         class="cursor-pointer rounded-3xl border-4 overflow-hidden transition-all transform active:scale-95 shadow-md flex flex-col justify-between {{ $selectedOptionId === (int) $opt->id ? 'border-amber-500 ring-4 ring-amber-300 bg-amber-50 dark:bg-amber-950/60 shadow-xl' : 'border-amber-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:border-amber-400' }}">
+                                                        <div class="aspect-square bg-white dark:bg-zinc-900 flex items-center justify-center p-3">
+                                                            @php
+                                                                $optImg = $opt->getImageUrl() ?? ($opt->image_path ? Storage::url($opt->image_path) : null);
+                                                            @endphp
+                                                            @if ($optImg)
+                                                                <img src="{{ $optImg }}" alt="{{ $opt->option_text }}" class="w-full h-full object-contain rounded-2xl" />
+                                                            @else
+                                                                <span class="text-5xl">🎨</span>
+                                                            @endif
+                                                        </div>
+                                                        <div class="p-4 bg-amber-50/70 dark:bg-zinc-800 border-t border-amber-200 flex items-center justify-between gap-2">
+                                                            <span class="text-base sm:text-lg font-black text-amber-950 dark:text-amber-100 truncate">
+                                                                {{ $opt->option_text ?: __('Option') }}
+                                                            </span>
+                                                            @if ($selectedOptionId === (int) $opt->id)
+                                                                <span class="px-2.5 py-1 rounded-full text-xs font-black bg-amber-500 text-white shadow-xs">
+                                                                    ✓ {{ __('Picked! 🌟') }}
+                                                                </span>
+                                                            @endif
+                                                        </div>
                                                     </div>
-                                                    <div class="p-3 bg-white dark:bg-zinc-800 flex items-center gap-2 border-t border-zinc-100 dark:border-zinc-700">
-                                                        <input type="radio"
-                                                               name="picture_choice_opt"
-                                                               {{ $selectedOptionId === (int) $opt->id ? 'checked' : '' }}
-                                                               class="h-4 w-4 text-primary-600 focus:ring-primary-500" />
-                                                        <span class="text-xs sm:text-sm font-medium text-zinc-800 dark:text-zinc-200 truncate">
-                                                            {{ $opt->option_text ?: __('Option') }}
-                                                        </span>
-                                                    </div>
-                                                </div>
-                                            @endforeach
+                                                @endforeach
+                                            </div>
                                         </div>
-                                    </div>
+                                    @else
+                                        <div>
+                                            <p class="text-xs font-semibold text-zinc-500 dark:text-zinc-400 mb-3">
+                                                {{ __('Click on the picture that best answers the question:') }}
+                                            </p>
+                                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                                                @foreach ($options as $opt)
+                                                    <div wire:click="selectSingleOption({{ $opt->id }})"
+                                                         class="cursor-pointer rounded-2xl border-2 overflow-hidden transition flex flex-col {{ $selectedOptionId === (int) $opt->id ? 'border-primary-500 ring-4 ring-primary-500/20 shadow-md' : 'border-zinc-200 dark:border-zinc-700 hover:border-zinc-300' }}">
+                                                        <div class="aspect-video sm:aspect-square bg-zinc-100 dark:bg-zinc-900 flex items-center justify-center p-2">
+                                                            @if ($opt->image_path)
+                                                                <img src="{{ Storage::url($opt->image_path) }}" alt="{{ $opt->option_text }}" class="w-full h-full object-contain" />
+                                                            @else
+                                                                <svg class="w-10 h-10 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                                                </svg>
+                                                            @endif
+                                                        </div>
+                                                        <div class="p-3 bg-white dark:bg-zinc-800 flex items-center gap-2 border-t border-zinc-100 dark:border-zinc-700">
+                                                            <input type="radio"
+                                                                   name="picture_choice_opt"
+                                                                   {{ $selectedOptionId === (int) $opt->id ? 'checked' : '' }}
+                                                                   class="h-4 w-4 text-primary-600 focus:ring-primary-500" />
+                                                            <span class="text-xs sm:text-sm font-medium text-zinc-800 dark:text-zinc-200 truncate">
+                                                                {{ $opt->option_text ?: __('Option') }}
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                @endforeach
+                                            </div>
+                                        </div>
+                                    @endif
 
                                 {{-- 5. Fill in the Blank --}}
                                 @elseif ($currentQuestion->type === \App\Enums\QuestionType::FillInTheBlank)
@@ -651,11 +871,11 @@
                             </div>
 
                             {{-- Navigation Buttons Bar --}}
-                            <div class="pt-6 border-t border-zinc-100 dark:border-zinc-700/60 flex items-center justify-between gap-4">
+                            <div class="pt-6 border-t {{ $quiz->isNursery() ? 'border-amber-200 dark:border-amber-800' : 'border-zinc-100 dark:border-zinc-700/60' }} flex items-center justify-between gap-4">
                                 <button type="button"
                                         wire:click="previousQuestion"
                                         {{ $activeQuestionIndex === 0 ? 'disabled' : '' }}
-                                        class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 text-xs sm:text-sm font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-700 disabled:opacity-40 disabled:cursor-not-allowed">
+                                        class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl border {{ $quiz->isNursery() ? 'border-amber-300 bg-white dark:bg-zinc-800 text-amber-900 dark:text-amber-200 font-black text-base shadow-sm' : 'border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 font-semibold text-xs sm:text-sm' }} hover:bg-amber-50 disabled:opacity-40 disabled:cursor-not-allowed">
                                     &larr; {{ __('Previous') }}
                                 </button>
 
@@ -663,14 +883,14 @@
                                     @if ($activeQuestionIndex < $navigatorData['total'] - 1)
                                         <button type="button"
                                                 wire:click="nextQuestion"
-                                                class="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
-                                            <span>{{ __('Next') }}</span> &rarr;
+                                                class="inline-flex items-center gap-2 px-6 py-3 rounded-2xl {{ $quiz->isNursery() ? 'bg-amber-500 hover:bg-amber-600 text-white font-black text-base shadow-lg shadow-amber-500/30' : 'bg-primary-600 hover:bg-primary-700 text-white font-semibold text-xs sm:text-sm shadow-sm' }} transition active:scale-95">
+                                            <span>{{ $quiz->isNursery() ? __('Yay, Next! 🌟') : __('Next') }}</span> &rarr;
                                         </button>
                                     @else
                                         <button type="button"
                                                 wire:click="$set('showFinishModal', true)"
-                                                class="inline-flex items-center gap-2 px-6 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
-                                            <span>{{ __('Finish Quiz') }}</span>
+                                                class="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-base shadow-lg shadow-emerald-500/30 transition active:scale-95">
+                                            <span>{{ $quiz->isNursery() ? __('Finish Game 🎉') : __('Finish Quiz') }}</span>
                                         </button>
                                     @endif
                                 </div>
@@ -798,79 +1018,158 @@
 
     {{-- VIEW 3: ATTEMPT RESULTS SCREEN (COMPLETED / TIMED OUT) --}}
     @elseif ($attempt->isFinished())
-        <div class="bg-white dark:bg-zinc-800 rounded-2xl shadow-sm border border-zinc-200 dark:border-zinc-700 overflow-hidden space-y-6">
-            {{-- Results Banner --}}
-            <div class="p-6 sm:p-8 border-b border-zinc-200 dark:border-zinc-700 {{ $attempt->passed ? 'bg-gradient-to-r from-emerald-500/10 via-transparent to-emerald-500/5' : 'bg-gradient-to-r from-rose-500/10 via-transparent to-rose-500/5' }}">
-                <div class="flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                        <div class="flex items-center gap-2 mb-2">
-                            <span class="px-2.5 py-1 text-xs font-semibold rounded-full {{ $attempt->passed ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300' : 'bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-300' }}">
-                                {{ $attempt->passed ? __('Passed') : __('Did Not Pass') }}
-                            </span>
-                            @if ($attempt->isTimedOut())
-                                <span class="px-2.5 py-1 text-xs font-semibold rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">
-                                    {{ __('Time Expired') }}
-                                </span>
-                            @endif
-                            @if (! $attempt->is_fully_graded)
-                                <span class="px-2.5 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300">
-                                    {{ __('Pending Instructor Grading') }}
-                                </span>
-                            @endif
+        <div class="bg-white dark:bg-zinc-800 rounded-3xl shadow-sm border {{ $quiz->isNursery() ? 'border-amber-300 dark:border-amber-700' : 'border-zinc-200 dark:border-zinc-700' }} overflow-hidden space-y-6">
+            @if ($quiz->isNursery())
+                {{-- Cheerful Nursery Celebration Results Banner --}}
+                <div class="p-8 sm:p-12 text-center bg-gradient-to-br from-amber-300/40 via-yellow-200/30 to-amber-200/40 dark:from-amber-950/70 dark:via-yellow-950/40 dark:to-amber-950/50 border-b-2 border-amber-300 dark:border-amber-700 space-y-6">
+                    <div class="text-6xl animate-bounce">🎉</div>
+                    <h1 class="text-3xl sm:text-4xl lg:text-5xl font-black text-amber-950 dark:text-amber-100">
+                        {{ __('Superstar Explorer! You Did It! 🌟') }}
+                    </h1>
+                    <p class="text-base sm:text-lg text-amber-900 dark:text-amber-200 max-w-2xl mx-auto font-medium">
+                        {{ __('Wonderful learning together! You explored every challenge with curious eyes and big smiles.') }}
+                    </p>
+
+                    {{-- Reward Sticker Trophy --}}
+                    @php
+                        $sticker = $attempt->getRewardStickerData() ?? [
+                            'label' => 'Superstar!',
+                            'emoji' => '🌟',
+                            'bg' => 'bg-yellow-100 text-yellow-800 border-yellow-300',
+                        ];
+                    @endphp
+                    <div class="p-6 rounded-3xl bg-white/90 dark:bg-zinc-800/90 border-2 border-amber-300 dark:border-amber-700 max-w-md mx-auto shadow-md space-y-3">
+                        <span class="text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 block">
+                            {{ __('Awarded Nursery Reward Sticker') }}
+                        </span>
+                        <div class="w-24 h-24 rounded-3xl {{ $sticker['bg'] }} border-4 flex items-center justify-center text-5xl mx-auto shadow-inner">
+                            {{ $sticker['emoji'] }}
                         </div>
-                        <h1 class="text-2xl sm:text-3xl font-bold text-zinc-900 dark:text-zinc-100">
-                            {{ __('Attempt Summary: :quiz', ['quiz' => $quiz->title]) }}
-                        </h1>
-                        <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-                            {{ __('Attempt #:number • Completed on :date', [
-                                'number' => $attempt->attempt_number,
-                                'date' => $attempt->completed_at ? $attempt->completed_at->translatedFormat('d M Y, h:i A') : '',
-                            ]) }}
+                        <h3 class="text-xl font-black text-zinc-900 dark:text-zinc-100">
+                            {{ $sticker['label'] }}
+                        </h3>
+                        <p class="text-xs text-zinc-600 dark:text-zinc-300">
+                            {{ __('Earned for outstanding curiosity and joyful participation!') }}
                         </p>
                     </div>
 
-                    {{-- Score Badge --}}
-                    <div class="text-center sm:text-right p-4 rounded-2xl bg-white dark:bg-zinc-700/60 border border-zinc-200 dark:border-zinc-600 shadow-sm">
-                        <div class="text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
-                            {{ __('Your Score') }}
+                    {{-- Score & Exploration Summary --}}
+                    <div class="flex flex-wrap items-center justify-center gap-4 text-sm font-bold text-amber-950 dark:text-amber-100">
+                        <span class="px-4 py-2 rounded-2xl bg-white/80 dark:bg-zinc-800/80 border border-amber-200 shadow-xs">
+                            ⭐ {{ __('Questions Explored:') }} {{ $attempt->score }} / {{ $attempt->total_marks }}
+                        </span>
+                        <span class="px-4 py-2 rounded-2xl bg-emerald-100 text-emerald-900 border border-emerald-300 shadow-xs">
+                            ✓ {{ __('Completed with Joy!') }}
+                        </span>
+                        @if ($attempt->student)
+                            <span class="px-4 py-2 rounded-2xl bg-white/80 dark:bg-zinc-800/80 border border-amber-200 shadow-xs">
+                                👶 {{ $attempt->student->first_name }} {{ $attempt->student->last_name }}
+                            </span>
+                        @endif
+                    </div>
+
+                    {{-- Parent Notes Section --}}
+                    <div class="max-w-xl mx-auto p-5 rounded-2xl bg-white/90 dark:bg-zinc-800/90 border border-amber-200 text-left space-y-2 shadow-xs">
+                        <label class="block text-xs font-black uppercase tracking-wider text-amber-950 dark:text-amber-200">
+                            📝 {{ __('Parent Reflection & Notes:') }}
+                        </label>
+                        <textarea wire:model.blur="parentNotes"
+                                  rows="2"
+                                  placeholder="{{ __('Write a quick encouraging note about your child\'s favorite question or reaction...') }}"
+                                  class="w-full rounded-xl border-amber-300 dark:border-zinc-700 text-xs sm:text-sm p-3 focus:ring-amber-500 focus:border-amber-500"></textarea>
+                        @if ($attempt->parent_notes)
+                            <div class="text-2xs text-amber-700 italic">
+                                "{{ $attempt->parent_notes }}"
+                            </div>
+                        @endif
+                    </div>
+
+                    <div class="pt-4 flex flex-wrap items-center justify-center gap-4">
+                        <button type="button"
+                                wire:click="startAttempt"
+                                class="px-8 py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-black text-base shadow-md transition active:scale-95">
+                            🔄 {{ __('Play Again!') }}
+                        </button>
+                        <a href="{{ route('parent.activities') }}"
+                           class="px-6 py-3.5 rounded-2xl bg-white hover:bg-amber-50 text-amber-900 font-bold text-sm border-2 border-amber-300 shadow-sm transition">
+                            🧸 {{ __('Back to Nursery Activities') }}
+                        </a>
+                    </div>
+                </div>
+            @else
+                {{-- Results Banner --}}
+                <div class="p-6 sm:p-8 border-b border-zinc-200 dark:border-zinc-700 {{ $attempt->passed ? 'bg-gradient-to-r from-emerald-500/10 via-transparent to-emerald-500/5' : 'bg-gradient-to-r from-rose-500/10 via-transparent to-rose-500/5' }}">
+                    <div class="flex flex-wrap items-center justify-between gap-4">
+                        <div>
+                            <div class="flex items-center gap-2 mb-2">
+                                <span class="px-2.5 py-1 text-xs font-semibold rounded-full {{ $attempt->passed ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300' : 'bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-300' }}">
+                                    {{ $attempt->passed ? __('Passed') : __('Did Not Pass') }}
+                                </span>
+                                @if ($attempt->isTimedOut())
+                                    <span class="px-2.5 py-1 text-xs font-semibold rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">
+                                        {{ __('Time Expired') }}
+                                    </span>
+                                @endif
+                                @if (! $attempt->is_fully_graded)
+                                    <span class="px-2.5 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300">
+                                        {{ __('Pending Instructor Grading') }}
+                                    </span>
+                                @endif
+                            </div>
+                            <h1 class="text-2xl sm:text-3xl font-bold text-zinc-900 dark:text-zinc-100">
+                                {{ __('Attempt Summary: :quiz', ['quiz' => $quiz->title]) }}
+                            </h1>
+                            <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+                                {{ __('Attempt #:number • Completed on :date', [
+                                    'number' => $attempt->attempt_number,
+                                    'date' => $attempt->completed_at ? $attempt->completed_at->translatedFormat('d M Y, h:i A') : '',
+                                ]) }}
+                            </p>
                         </div>
-                        <div class="text-3xl sm:text-4xl font-black {{ $attempt->passed ? 'text-emerald-600' : 'text-rose-600' }}">
-                            {{ $attempt->score }} <span class="text-lg font-normal text-zinc-400">/ {{ $attempt->total_marks }}</span>
-                        </div>
-                        <div class="text-sm font-bold text-zinc-700 dark:text-zinc-300 mt-0.5">
-                            {{ $attempt->percentage }}% <span class="text-xs font-normal text-zinc-500">({{ __('Passing: :p%', ['p' => $quiz->pass_percentage]) }})</span>
+
+                        {{-- Score Badge --}}
+                        <div class="text-center sm:text-right p-4 rounded-2xl bg-white dark:bg-zinc-700/60 border border-zinc-200 dark:border-zinc-600 shadow-sm">
+                            <div class="text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                                {{ __('Your Score') }}
+                            </div>
+                            <div class="text-3xl sm:text-4xl font-black {{ $attempt->passed ? 'text-emerald-600' : 'text-rose-600' }}">
+                                {{ $attempt->score }} <span class="text-lg font-normal text-zinc-400">/ {{ $attempt->total_marks }}</span>
+                            </div>
+                            <div class="text-sm font-bold text-zinc-700 dark:text-zinc-300 mt-0.5">
+                                {{ $attempt->percentage }}% <span class="text-xs font-normal text-zinc-500">({{ __('Passing: :p%', ['p' => $quiz->pass_percentage]) }})</span>
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
 
-            {{-- Metrics Row --}}
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 px-6 sm:px-8">
-                <div class="p-4 rounded-xl bg-zinc-50 dark:bg-zinc-700/40 border border-zinc-200 dark:border-zinc-700">
-                    <div class="text-xs text-zinc-500 dark:text-zinc-400 uppercase tracking-wider font-semibold">{{ __('Time Spent') }}</div>
-                    <div class="text-lg font-bold text-zinc-900 dark:text-zinc-100 mt-1">{{ gmdate('H:i:s', $attempt->time_spent_seconds) }}</div>
-                </div>
+                {{-- Metrics Row --}}
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 px-6 sm:px-8">
+                    <div class="p-4 rounded-xl bg-zinc-50 dark:bg-zinc-700/40 border border-zinc-200 dark:border-zinc-700">
+                        <div class="text-xs text-zinc-500 dark:text-zinc-400 uppercase tracking-wider font-semibold">{{ __('Time Spent') }}</div>
+                        <div class="text-lg font-bold text-zinc-900 dark:text-zinc-100 mt-1">{{ gmdate('H:i:s', $attempt->time_spent_seconds) }}</div>
+                    </div>
 
-                <div class="p-4 rounded-xl bg-zinc-50 dark:bg-zinc-700/40 border border-zinc-200 dark:border-zinc-700">
-                    <div class="text-xs text-zinc-500 dark:text-zinc-400 uppercase tracking-wider font-semibold">{{ __('Attempt Number') }}</div>
-                    <div class="text-lg font-bold text-zinc-900 dark:text-zinc-100 mt-1">#{{ $attempt->attempt_number }}</div>
-                </div>
+                    <div class="p-4 rounded-xl bg-zinc-50 dark:bg-zinc-700/40 border border-zinc-200 dark:border-zinc-700">
+                        <div class="text-xs text-zinc-500 dark:text-zinc-400 uppercase tracking-wider font-semibold">{{ __('Attempt Number') }}</div>
+                        <div class="text-lg font-bold text-zinc-900 dark:text-zinc-100 mt-1">#{{ $attempt->attempt_number }}</div>
+                    </div>
 
-                <div class="p-4 rounded-xl bg-zinc-50 dark:bg-zinc-700/40 border border-zinc-200 dark:border-zinc-700">
-                    <div class="text-xs text-zinc-500 dark:text-zinc-400 uppercase tracking-wider font-semibold">{{ __('Status') }}</div>
-                    <div class="text-lg font-bold text-zinc-900 dark:text-zinc-100 mt-1">{{ $attempt->status->label() }}</div>
-                </div>
+                    <div class="p-4 rounded-xl bg-zinc-50 dark:bg-zinc-700/40 border border-zinc-200 dark:border-zinc-700">
+                        <div class="text-xs text-zinc-500 dark:text-zinc-400 uppercase tracking-wider font-semibold">{{ __('Status') }}</div>
+                        <div class="text-lg font-bold text-zinc-900 dark:text-zinc-100 mt-1">{{ $attempt->status->label() }}</div>
+                    </div>
 
-                <div class="p-4 rounded-xl bg-zinc-50 dark:bg-zinc-700/40 border border-zinc-200 dark:border-zinc-700">
-                    <div class="text-xs text-zinc-500 dark:text-zinc-400 uppercase tracking-wider font-semibold">{{ __('Remaining Attempts') }}</div>
-                    <div class="text-lg font-bold text-zinc-900 dark:text-zinc-100 mt-1">
-                        @php
-                            $rem = $quiz->getRemainingAttemptsForUser(auth()->id());
-                        @endphp
-                        {{ $rem === null ? '∞' : $rem }}
+                    <div class="p-4 rounded-xl bg-zinc-50 dark:bg-zinc-700/40 border border-zinc-200 dark:border-zinc-700">
+                        <div class="text-xs text-zinc-500 dark:text-zinc-400 uppercase tracking-wider font-semibold">{{ __('Remaining Attempts') }}</div>
+                        <div class="text-lg font-bold text-zinc-900 dark:text-zinc-100 mt-1">
+                            @php
+                                $rem = $quiz->getRemainingAttemptsForUser(auth()->id(), $selectedStudentId);
+                            @endphp
+                            {{ $rem === null ? '∞' : $rem }}
+                        </div>
                     </div>
                 </div>
-            </div>
+            @endif
 
             {{-- DETAILED QUESTION BREAKDOWN (If permitted by policy) --}}
             @if ($showAnswers)
@@ -890,7 +1189,17 @@
                                         {{ __('Question :num', ['num' => $idx + 1]) }} • {{ $q->type->label() }}
                                     </span>
                                     <div>
-                                        @if ($ans && $ans->is_correct === true)
+                                        @if ($quiz->isNursery())
+                                            @if ($ans && $ans->is_correct === true)
+                                                <span class="px-3 py-1 rounded-full font-black text-xs bg-amber-100 text-amber-900 border border-amber-300">
+                                                    ⭐ {{ __('Great Job! 🌟') }}
+                                                </span>
+                                            @else
+                                                <span class="px-3 py-1 rounded-full font-bold text-xs bg-rose-50 text-rose-800 border border-rose-200">
+                                                    🌱 {{ __('Practice Together 💖') }}
+                                                </span>
+                                            @endif
+                                        @elseif ($ans && $ans->is_correct === true)
                                             <span class="px-2 py-0.5 rounded-full font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">
                                                 +{{ $ans->marks_awarded }} {{ __('Marks') }}
                                             </span>
@@ -1046,10 +1355,14 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('quizRunner', (config) => ({
         remainingSeconds: config.remainingSeconds,
         isFinished: config.isFinished,
+        isNursery: config.isNursery || false,
         timerInterval: null,
+        isSpeaking: false,
+        encouragementText: '',
+        encouragementTimeout: null,
 
         init() {
-            if (this.remainingSeconds !== null && !this.isFinished) {
+            if (!this.isNursery && this.remainingSeconds !== null && !this.isFinished) {
                 this.timerInterval = setInterval(() => {
                     if (this.remainingSeconds > 0) {
                         this.remainingSeconds--;
@@ -1059,6 +1372,30 @@ document.addEventListener('alpine:init', () => {
                     }
                 }, 1000);
             }
+        },
+
+        speakText(text) {
+            if (!('speechSynthesis' in window)) {
+                return;
+            }
+            window.speechSynthesis.cancel();
+            if (!text || text.trim() === '') return;
+            const utter = new SpeechSynthesisUtterance(text);
+            utter.rate = 0.85;
+            utter.pitch = 1.1;
+            this.isSpeaking = true;
+            utter.onend = () => { this.isSpeaking = false; };
+            utter.onerror = () => { this.isSpeaking = false; };
+            window.speechSynthesis.speak(utter);
+        },
+
+        triggerEncouragement(customMsg) {
+            const praises = ['🌟 Super job!', '🎈 Awesome pick!', '👏 Fantastic!', '⭐ You did it!', '🎨 Creative star!'];
+            this.encouragementText = customMsg || praises[Math.floor(Math.random() * praises.length)];
+            if (this.encouragementTimeout) clearTimeout(this.encouragementTimeout);
+            this.encouragementTimeout = setTimeout(() => {
+                this.encouragementText = '';
+            }, 3000);
         },
 
         get formattedTime() {

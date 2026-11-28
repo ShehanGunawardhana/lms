@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * @property int $id
@@ -115,18 +116,28 @@ class Question extends Model
 
     public function hasImage(): bool
     {
-        return $this->image_file_id !== null || ! empty($this->settings['image_url']);
+        return $this->image_file_id !== null
+            || ! empty($this->settings['image_url'])
+            || ! empty($this->settings['image_path']);
     }
 
     public function hasAudio(): bool
     {
-        return $this->audio_file_id !== null || ! empty($this->settings['audio_url']);
+        return $this->audio_file_id !== null
+            || ! empty($this->settings['audio_url'])
+            || ! empty($this->settings['audio_path']);
     }
 
     public function getImageUrl(): ?string
     {
         if ($this->imageFile) {
             return $this->imageFile->getInlineUrl();
+        }
+
+        if (! empty($this->settings['image_path'])) {
+            $path = (string) $this->settings['image_path'];
+
+            return str_starts_with($path, 'http') ? $path : Storage::url($path);
         }
 
         return $this->settings['image_url'] ?? null;
@@ -136,6 +147,12 @@ class Question extends Model
     {
         if ($this->audioFile) {
             return $this->audioFile->getInlineUrl();
+        }
+
+        if (! empty($this->settings['audio_path'])) {
+            $path = (string) $this->settings['audio_path'];
+
+            return str_starts_with($path, 'http') ? $path : Storage::url($path);
         }
 
         return $this->settings['audio_url'] ?? null;
