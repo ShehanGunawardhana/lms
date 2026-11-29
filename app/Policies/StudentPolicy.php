@@ -60,6 +60,15 @@ class StudentPolicy extends BasePolicy
     }
 
     /**
+     * Determine whether the user can print or download the student's ID card PDF (§7.3).
+     * Permitted for Super Admins, Admins, the student's active teachers, their guardians, and the student themselves.
+     */
+    public function printIdCard(User $user, Student $student): bool
+    {
+        return $this->view($user, $student);
+    }
+
+    /**
      * Determine whether the user can create students.
      */
     public function create(User $user): bool

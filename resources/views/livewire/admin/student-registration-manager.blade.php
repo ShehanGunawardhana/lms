@@ -285,13 +285,26 @@
                                         <div class="text-[10px]">{{ __('By :name', ['name' => $s->registeredBy?->name ?? 'Admin']) }}</div>
                                     </td>
                                     <td class="py-3 px-4 text-right">
-                                        <button
-                                            type="button"
-                                            wire:click="viewStudent({{ $s->id }})"
-                                            class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                                        >
-                                            {{ __('View Details') }}
-                                        </button>
+                                        <div class="flex items-center justify-end gap-1.5">
+                                            <a
+                                                href="{{ route('admin.students.id-card', $s) }}"
+                                                target="_blank"
+                                                class="px-2 py-1 rounded-lg text-xs font-semibold text-brand-600 hover:text-brand-700 hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-950/50 transition-colors inline-flex items-center gap-1 border border-brand-200 dark:border-brand-800/60"
+                                                title="{{ __('Download ID Card (PDF)') }}"
+                                            >
+                                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                                                </svg>
+                                                <span>{{ __('ID Card') }}</span>
+                                            </a>
+                                            <button
+                                                type="button"
+                                                wire:click="viewStudent({{ $s->id }})"
+                                                class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                                            >
+                                                {{ __('View Details') }}
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
                             @empty
@@ -686,6 +699,29 @@
                                 @else
                                     <span class="text-amber-600 text-xs font-semibold">{{ __('No active QR card issued') }}</span>
                                 @endif
+
+                                <div class="flex items-center gap-2 mt-3">
+                                    <a
+                                        href="{{ route('admin.students.id-card', $viewingStudent) }}"
+                                        target="_blank"
+                                        class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-brand-600 bg-brand-50 hover:bg-brand-100 dark:text-brand-300 dark:bg-brand-950/80 border border-brand-200 dark:border-brand-800 transition-colors inline-flex items-center gap-1.5"
+                                    >
+                                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                                        </svg>
+                                        <span>{{ __('Download Card PDF') }}</span>
+                                    </a>
+                                    <a
+                                        href="{{ route('admin.students.id-card', ['student' => $viewingStudent, 'format' => 'sheet', 'stream' => 1]) }}"
+                                        target="_blank"
+                                        class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 dark:text-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600 transition-colors inline-flex items-center gap-1.5"
+                                    >
+                                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24-1.076-.641-2.115-1.18-3.088a9.96 9.96 0 0 1 12.92 0 10.02 10.02 0 0 1-1.18 3.088m-6.42 2.671H9a3 3 0 0 1-3-3v-1.5m6.42 4.5h2.16m-2.16 0V18m0 0a3 3 0 0 0 3-3v-1.5m-6 4.5a3 3 0 0 1-3-3m9 3a3 3 0 0 0 3-3m-6-13.5v2.25m-3.75 3.75-1.591-1.591m12.682 0-1.591 1.591" />
+                                        </svg>
+                                        <span>{{ __('Print Badge Sheet (A4)') }}</span>
+                                    </a>
+                                </div>
                             </div>
 
                             @if ($viewingStudent->activeToken && $viewingStudent->activeToken->qr_svg)

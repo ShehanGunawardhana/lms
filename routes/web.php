@@ -5,6 +5,7 @@ use App\Http\Controllers\ChunkUploadController;
 use App\Http\Controllers\FileDownloadController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\PhoneVerificationController;
+use App\Http\Controllers\StudentIdCardController;
 use App\Http\Responses\LoginResponse;
 use App\Livewire\Admin\AcademicRolloverManager;
 use App\Livewire\Admin\AcademicStructureManager;
@@ -139,6 +140,17 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/admin/students', StudentRegistrationManager::class)
         ->middleware(['role:super_admin|admin', 'two_factor.enforce'])
         ->name('admin.students');
+
+    // Printable Student ID Card PDF (§7.3, T-7.5)
+    Route::get('/admin/students/{student}/id-card', [StudentIdCardController::class, 'download'])
+        ->middleware(['role:super_admin|admin', 'two_factor.enforce'])
+        ->name('admin.students.id-card');
+    Route::get('/students/{student}/id-card', [StudentIdCardController::class, 'download'])
+        ->middleware(['two_factor.enforce'])
+        ->name('students.id-card');
+    Route::get('/students/{student}/id-card/stream', [StudentIdCardController::class, 'stream'])
+        ->middleware(['two_factor.enforce'])
+        ->name('students.id-card.stream');
 
     // Lecturer Portfolio Approval Queue (§5.5, T-2.3)
     Route::get('/admin/portfolios', PortfolioReviewQueue::class)
