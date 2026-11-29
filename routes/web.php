@@ -33,6 +33,7 @@ use App\Livewire\Public\PublicApplicationForm;
 use App\Livewire\Student\AssignmentList;
 use App\Livewire\Student\AssignmentShow;
 use App\Livewire\Student\QuizAttemptRunner;
+use App\Livewire\Student\StudentProfile;
 use App\Livewire\Teacher\ActivityManager;
 use App\Livewire\Teacher\ActivityReviewManager;
 use App\Livewire\Teacher\AssignmentManager;
@@ -157,6 +158,14 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/students/{student}/id-card/stream', [StudentIdCardController::class, 'stream'])
         ->middleware(['two_factor.enforce'])
         ->name('students.id-card.stream');
+
+    // Student Private Profile (§7.2, T-7.7)
+    Route::get('/students/{student}/profile', StudentProfile::class)
+        ->middleware(['two_factor.enforce'])
+        ->name('students.profile');
+    Route::get('/student/profile', StudentProfile::class)
+        ->middleware(['two_factor.enforce'])
+        ->name('student.profile');
 
     // Lecturer Portfolio Approval Queue (§5.5, T-2.3)
     Route::get('/admin/portfolios', PortfolioReviewQueue::class)

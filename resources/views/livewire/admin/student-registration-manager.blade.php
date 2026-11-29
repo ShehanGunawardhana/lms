@@ -257,7 +257,7 @@
                                                 </div>
                                             @endif
                                             <div>
-                                                <div class="font-bold text-slate-900 dark:text-white">{{ $s->full_name }}</div>
+                                                <a href="{{ route('students.profile', $s) }}" class="font-bold text-slate-900 dark:text-white hover:text-brand-600 transition-colors">{{ $s->full_name }}</a>
                                                 <div class="text-[11px] text-slate-400">
                                                     {{ $s->age_years }} {{ __('years') }} &bull; {{ ucfirst($s->gender ?: 'N/A') }}
                                                 </div>
@@ -832,7 +832,14 @@
                     </div>
                 </div>
 
-                <div class="flex justify-end pt-2">
+                <div class="flex items-center justify-between pt-2">
+                    <a
+                        href="{{ route('students.profile', $viewingStudent) }}"
+                        class="px-3.5 py-2 rounded-xl text-xs font-bold text-brand-600 hover:text-brand-700 bg-brand-50 hover:bg-brand-100 dark:text-brand-300 dark:bg-brand-950/80 transition-colors inline-flex items-center gap-1.5"
+                    >
+                        <span>{{ __('Open Full Profile & Records') }}</span>
+                        <span>&rarr;</span>
+                    </a>
                     <button
                         type="button"
                         wire:click="closeDetailModal"

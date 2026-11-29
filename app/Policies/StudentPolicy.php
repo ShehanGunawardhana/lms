@@ -111,6 +111,31 @@ class StudentPolicy extends BasePolicy
     }
 
     /**
+     * Determine whether the user can update personal contact details or photo (§7.2, §7.5).
+     * Permitted for Admins, the student themselves, and their linked guardians.
+     */
+    public function updatePersonalInfo(User $user, Student $student): bool
+    {
+        if (! $this->belongsToSameInstitution($user, $student)) {
+            return false;
+        }
+
+        if ($user->hasAnyRole([RoleName::SuperAdmin->value, RoleName::Admin->value])) {
+            return true;
+        }
+
+        if ($user->hasRole(RoleName::Parent->value)) {
+            return $student->isGuardian($user);
+        }
+
+        if ($user->hasRole(RoleName::Student->value)) {
+            return (int) $student->user_id === (int) $user->id;
+        }
+
+        return false;
+    }
+
+    /**
      * Determine whether the user can delete the student.
      */
     public function delete(User $user, Student $student): bool
