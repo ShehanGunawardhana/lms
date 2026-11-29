@@ -36,6 +36,7 @@ use App\Livewire\Teacher\AssignmentManager;
 use App\Livewire\Teacher\AssignmentReviewManager;
 use App\Livewire\Teacher\PortfolioEditor;
 use App\Livewire\Teacher\QuestionBank;
+use App\Livewire\Teacher\QuizAnalytics;
 use App\Livewire\Teacher\QuizBuilder;
 use App\Livewire\Teacher\QuizGradingQueue;
 use App\Livewire\Teacher\TeacherDashboard;
@@ -197,6 +198,11 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/teacher/quizzes/grading/{quiz?}', QuizGradingQueue::class)
         ->middleware(['role:super_admin|admin|teacher', 'two_factor.enforce'])
         ->name('teacher.quizzes.grading');
+
+    // Quiz Results & Analytics (§9, T-6.8)
+    Route::get('/teacher/quizzes/{quiz}/analytics', QuizAnalytics::class)
+        ->middleware(['role:super_admin|admin|teacher', 'two_factor.enforce'])
+        ->name('teacher.quizzes.analytics');
 
     // Quizzes route handler
     Route::get('/quizzes', function () {

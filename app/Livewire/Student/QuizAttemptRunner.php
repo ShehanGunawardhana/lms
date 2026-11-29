@@ -6,7 +6,6 @@ namespace App\Livewire\Student;
 
 use App\Enums\QuestionType;
 use App\Enums\QuizAttemptStatus;
-use App\Enums\QuizShowAnswersPolicy;
 use App\Models\Guardian;
 use App\Models\Question;
 use App\Models\QuestionOption;
@@ -949,13 +948,7 @@ class QuizAttemptRunner extends Component
             return false;
         }
 
-        $policy = $this->quiz->show_answers_policy ?? QuizShowAnswersPolicy::AfterSubmission;
-
-        return match ($policy) {
-            QuizShowAnswersPolicy::AfterSubmission => true,
-            QuizShowAnswersPolicy::AfterClosing => $this->quiz->ends_at !== null && now()->greaterThan($this->quiz->ends_at),
-            QuizShowAnswersPolicy::Never => false,
-        };
+        return $this->quiz->canShowAnswersToUser(auth()->user());
     }
 
     public function render(): View

@@ -1326,7 +1326,13 @@
                         <svg class="w-5 h-5 text-zinc-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
-                        <span>{{ __('Detailed answer explanations will be made available according to your institution\'s quiz policy.') }}</span>
+                        @if ($quiz->show_answers_policy === \App\Enums\QuizShowAnswersPolicy::AfterClosing)
+                            <span>{{ __('Correct answers and detailed explanations will be revealed after this quiz closes on :date.', ['date' => $quiz->ends_at ? $quiz->ends_at->format('M d, Y H:i') : __('the deadline')]) }}</span>
+                        @elseif ($quiz->show_answers_policy === \App\Enums\QuizShowAnswersPolicy::Never)
+                            <span>{{ __('Detailed answers and explanations are hidden by the instructor for this quiz.') }}</span>
+                        @else
+                            <span>{{ __('Detailed answer explanations will be made available according to your institution\'s quiz policy.') }}</span>
+                        @endif
                     </div>
                 </div>
             @endif

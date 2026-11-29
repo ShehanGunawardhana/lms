@@ -8,6 +8,7 @@ use App\Enums\QuizAttemptStatus;
 use App\Enums\QuizMode;
 use App\Enums\QuizShowAnswersPolicy;
 use App\Enums\QuizStatus;
+use App\Enums\RoleName;
 use App\Support\Traits\BelongsToInstitution;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -298,6 +299,21 @@ class Quiz extends Model
         $cloned->recalculateTotalMarks();
 
         return $cloned;
+    }
+
+    public function canShowAnswersToUser(?User $user = null): bool
+    {
+        $user = $user ?? auth()->user();
+
+        if ($user && ($user->hasRole(RoleName::Teacher->value) || $user->hasRole(RoleName::SuperAdmin->value) || $user->hasRole(RoleName::Admin->value))) {
+            return true;
+        }
+
+        return match ($this->show_answers_policy) {
+            QuizShowAnswersPolicy::AfterSubmission => true,
+            QuizShowAnswersPolicy::AfterClosing => $this->ends_at !== null && $this->ends_at->isPast(),
+            QuizShowAnswersPolicy::Never => false,
+        };
     }
 
     public function getAttachmentTargetLabel(): string
