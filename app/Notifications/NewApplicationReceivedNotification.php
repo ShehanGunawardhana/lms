@@ -9,6 +9,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\Facades\Route;
 
 class NewApplicationReceivedNotification extends Notification implements ShouldQueue
 {
@@ -53,7 +54,7 @@ class NewApplicationReceivedNotification extends Notification implements ShouldQ
         }
 
         $mail->line(__('You can review, approve, or reject this application in your academic teaching portal.'))
-            ->action(__('View Applications Queue'), route('public.classes'));
+            ->action(__('View Applications Queue'), Route::has('teacher.applications.index') ? route('teacher.applications.index') : route('public.classes'));
 
         return $mail;
     }

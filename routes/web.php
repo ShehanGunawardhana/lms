@@ -35,6 +35,7 @@ use App\Livewire\Teacher\ActivityManager;
 use App\Livewire\Teacher\ActivityReviewManager;
 use App\Livewire\Teacher\AssignmentManager;
 use App\Livewire\Teacher\AssignmentReviewManager;
+use App\Livewire\Teacher\LecturerApplicationQueue;
 use App\Livewire\Teacher\PortfolioEditor;
 use App\Livewire\Teacher\QuestionBank;
 use App\Livewire\Teacher\QuizAnalytics;
@@ -291,6 +292,11 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/teacher/portfolio', PortfolioEditor::class)
         ->middleware('role:teacher')
         ->name('teacher.portfolio');
+
+    // Lecturer Class Applications Queue & Review (§5.3, T-7.2)
+    Route::get('/teacher/applications', LecturerApplicationQueue::class)
+        ->middleware(['role:super_admin|admin|teacher', 'two_factor.enforce'])
+        ->name('teacher.applications.index');
 
     Route::get('/parent/dashboard', function () {
         return view('dashboards.parent');
