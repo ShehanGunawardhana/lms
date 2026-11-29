@@ -17,6 +17,7 @@ use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Notifications\StudentRegisteredNotification;
 use App\Services\FileService;
+use App\Services\QrService;
 use App\Services\StudentIdGeneratorService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -331,7 +332,10 @@ class StudentRegistrationManager extends Component
                 ]);
             }
 
-            // 5. Update Application record if applicable (§5.3)
+            // 5. Generate active QR card token with hashed storage (§7.3, T-7.4)
+            app(QrService::class)->generateToken($student, auth()->user());
+
+            // 6. Update Application record if applicable (§5.3)
             if ($application) {
                 $application->update([
                     'student_id' => $student->id,
@@ -342,7 +346,7 @@ class StudentRegistrationManager extends Component
             return $student;
         });
 
-        // 6. Send Registration Notification
+        // 7. Send Registration Notification
         $classes = SchoolClass::whereIn('id', $this->selectedClasses)->pluck('title')->all();
         $notification = new StudentRegisteredNotification($student, $classes);
 
@@ -452,7 +456,7 @@ class StudentRegistrationManager extends Component
         if ($this->viewingStudentId) {
             $viewingStudent = Student::where('institution_id', $institutionId)
                 ->where('id', $this->viewingStudentId)
-                ->with(['classes', 'guardians', 'emergencyContacts', 'photo', 'registeredBy'])
+                ->with(['classes', 'guardians', 'emergencyContacts', 'photo', 'registeredBy', 'tokens', 'activeToken'])
                 ->first();
         }
 

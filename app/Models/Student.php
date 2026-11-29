@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
@@ -167,6 +168,22 @@ class Student extends Model
     public function authorizedPickups(): HasMany
     {
         return $this->hasMany(AuthorizedPickup::class)->orderByDesc('is_active')->orderBy('name');
+    }
+
+    /**
+     * @return HasMany<StudentToken, $this>
+     */
+    public function tokens(): HasMany
+    {
+        return $this->hasMany(StudentToken::class)->orderByDesc('version');
+    }
+
+    /**
+     * @return HasOne<StudentToken, $this>
+     */
+    public function activeToken(): HasOne
+    {
+        return $this->hasOne(StudentToken::class)->where('is_active', true)->latestOfMany();
     }
 
     /**

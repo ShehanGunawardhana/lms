@@ -667,6 +667,34 @@
                             <span class="text-rose-600 dark:text-rose-400 font-medium">{{ $viewingStudent->medical_notes }}</span>
                         </div>
                     @endif
+
+                    <!-- Student QR Code & Token Details (§7.3) -->
+                    <div class="col-span-2 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/80">
+                        <div class="flex items-center justify-between gap-4">
+                            <div>
+                                <span class="text-slate-400 block text-[10px] uppercase font-bold mb-1">{{ __('Attendance QR Pass (§7.3)') }}</span>
+                                @if ($viewingStudent->activeToken)
+                                    <div class="flex items-center gap-2">
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                                            {{ __('Active Card v:v', ['v' => $viewingStudent->activeToken->version]) }}
+                                        </span>
+                                        <span class="text-[11px] text-slate-400">
+                                            {{ __('Issued: :date', ['date' => $viewingStudent->activeToken->issued_at->format('M d, Y')]) }}
+                                        </span>
+                                    </div>
+                                    <p class="text-[10px] text-slate-400 mt-1">{{ __('Opaque token stored hashed with SHA-256. Encoded with format :prefix', ['prefix' => $viewingStudent->activeToken->prefix]) }}</p>
+                                @else
+                                    <span class="text-amber-600 text-xs font-semibold">{{ __('No active QR card issued') }}</span>
+                                @endif
+                            </div>
+
+                            @if ($viewingStudent->activeToken && $viewingStudent->activeToken->qr_svg)
+                                <div class="w-20 h-20 bg-white p-1 rounded-xl border border-slate-200 shadow-2xs shrink-0 flex items-center justify-center">
+                                    {!! $viewingStudent->activeToken->qr_svg !!}
+                                </div>
+                            @endif
+                        </div>
+                    </div>
                 </div>
 
                 <div class="flex justify-end pt-2">
