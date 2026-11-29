@@ -56,6 +56,9 @@
                     <a href="{{ Route::has('public.classes') ? route('public.classes') : url('/#classes') }}" class="px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:text-brand-600 hover:bg-slate-100 transition-colors">
                         {{ __('Classes & Programs') }}
                     </a>
+                    <a href="{{ route('public.apply') }}" class="px-3 py-2 rounded-lg text-sm font-semibold text-brand-700 hover:text-brand-600 hover:bg-brand-50 transition-colors">
+                        {{ __('Apply Online') }}
+                    </a>
                     <a href="{{ url('/#about') }}" class="px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:text-brand-600 hover:bg-slate-100 transition-colors">
                         {{ __('About') }}
                     </a>

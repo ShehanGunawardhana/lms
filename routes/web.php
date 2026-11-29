@@ -27,6 +27,7 @@ use App\Livewire\Profile\UserProfileManager;
 use App\Livewire\Public\ClassCatalog;
 use App\Livewire\Public\LecturerDirectory;
 use App\Livewire\Public\LecturerPortfolioPage;
+use App\Livewire\Public\PublicApplicationForm;
 use App\Livewire\Student\AssignmentList;
 use App\Livewire\Student\AssignmentShow;
 use App\Livewire\Student\QuizAttemptRunner;
@@ -65,6 +66,9 @@ Route::get('/invitation/{token}', AcceptInvitation::class)
 Route::get('/lecturers', LecturerDirectory::class)->name('public.lecturers');
 Route::get('/lecturers/{id}', LecturerPortfolioPage::class)->name('public.lecturers.show');
 Route::get('/classes', ClassCatalog::class)->name('public.classes');
+
+// Public Student Admission Application Form (§5.3, T-7.1)
+Route::get('/apply/{classId?}', PublicApplicationForm::class)->name('public.apply');
 
 // Authenticated Routes
 Route::middleware(['auth'])->group(function () {

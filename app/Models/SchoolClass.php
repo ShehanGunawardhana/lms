@@ -158,4 +158,12 @@ class SchoolClass extends Model
     {
         return $this->hasMany(Quiz::class, 'class_id');
     }
+
+    /**
+     * @return HasMany<Application, $this>
+     */
+    public function applications(): HasMany
+    {
+        return $this->hasMany(Application::class, 'class_id');
+    }
 }

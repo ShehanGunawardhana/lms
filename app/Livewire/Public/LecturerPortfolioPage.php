@@ -2,9 +2,12 @@
 
 namespace App\Livewire\Public;
 
+use App\Enums\ApplicationStatus;
+use App\Models\Application;
 use App\Models\SchoolClass;
 use App\Models\TeacherProfile;
 use App\Models\User;
+use App\Notifications\NewApplicationReceivedNotification;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -83,13 +86,40 @@ class LecturerPortfolioPage extends Component
             return;
         }
 
-        $class = SchoolClass::findOrFail($this->selectedClassId);
+        $class = SchoolClass::with('teacher')->findOrFail($this->selectedClassId);
+
+        $names = explode(' ', trim($this->applicantName), 2);
+        $firstName = $names[0];
+        $lastName = $names[1] ?? 'Student';
+
+        $application = Application::create([
+            'institution_id' => $class->institution_id,
+            'class_id' => $class->id,
+            'user_id' => auth()->id(),
+            'application_number' => Application::generateApplicationNumber($class->institution_id),
+            'status' => ApplicationStatus::Applied,
+            'student_first_name' => $firstName,
+            'student_last_name' => $lastName,
+            'student_email' => $this->applicantEmail,
+            'student_phone' => $this->applicantPhone,
+            'guardian_name' => $this->applicantName,
+            'guardian_relationship' => 'parent',
+            'guardian_phone' => $this->applicantPhone,
+            'guardian_email' => $this->applicantEmail,
+            'notes' => $this->applicationNotes ?: null,
+        ]);
+
+        if ($class->teacher) {
+            $class->teacher->notify(new NewApplicationReceivedNotification($application));
+        }
 
         audit(
             'class.application_submitted',
             "Applicant {$this->applicantName} submitted admission request for class {$class->title}",
             $class,
             [
+                'application_id' => $application->id,
+                'application_number' => $application->application_number,
                 'applicant_name' => $this->applicantName,
                 'applicant_email' => $this->applicantEmail,
                 'applicant_phone' => $this->applicantPhone,
