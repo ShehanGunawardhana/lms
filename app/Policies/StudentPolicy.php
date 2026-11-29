@@ -69,6 +69,22 @@ class StudentPolicy extends BasePolicy
     }
 
     /**
+     * Determine whether the user can manage, revoke, or reissue the student's ID card and QR tokens (§7.3, T-7.6).
+     * Strictly restricted to Super Admins and Admins belonging to the same institution.
+     */
+    public function manageCard(User $user, Student $student): bool
+    {
+        if (! $this->belongsToSameInstitution($user, $student)) {
+            return false;
+        }
+
+        return $user->hasAnyRole([
+            RoleName::SuperAdmin->value,
+            RoleName::Admin->value,
+        ]);
+    }
+
+    /**
      * Determine whether the user can create students.
      */
     public function create(User $user): bool

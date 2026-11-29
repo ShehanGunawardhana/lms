@@ -299,6 +299,17 @@
                                             </a>
                                             <button
                                                 type="button"
+                                                wire:click="openReissueModal({{ $s->id }}, 'reissue')"
+                                                class="px-2 py-1 rounded-lg text-xs font-semibold text-amber-600 hover:text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950/50 transition-colors inline-flex items-center gap-1 border border-amber-200 dark:border-amber-800/60"
+                                                title="{{ __('Report Lost & Reissue Card (§7.3, T-7.6)') }}"
+                                            >
+                                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
+                                                </svg>
+                                                <span>{{ __('Reissue') }}</span>
+                                            </button>
+                                            <button
+                                                type="button"
                                                 wire:click="viewStudent({{ $s->id }})"
                                                 class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                                             >
@@ -700,7 +711,7 @@
                                     <span class="text-amber-600 text-xs font-semibold">{{ __('No active QR card issued') }}</span>
                                 @endif
 
-                                <div class="flex items-center gap-2 mt-3">
+                                <div class="flex items-center gap-2 mt-3 flex-wrap">
                                     <a
                                         href="{{ route('admin.students.id-card', $viewingStudent) }}"
                                         target="_blank"
@@ -721,6 +732,28 @@
                                         </svg>
                                         <span>{{ __('Print Badge Sheet (A4)') }}</span>
                                     </a>
+                                    <button
+                                        type="button"
+                                        wire:click="openReissueModal({{ $viewingStudent->id }}, 'reissue')"
+                                        class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 dark:text-amber-300 dark:bg-amber-950/80 border border-amber-200 dark:border-amber-800 transition-colors inline-flex items-center gap-1.5"
+                                    >
+                                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
+                                        </svg>
+                                        <span>{{ __('Report Lost & Reissue (§7.3)') }}</span>
+                                    </button>
+                                    @if ($viewingStudent->activeToken)
+                                        <button
+                                            type="button"
+                                            wire:click="openReissueModal({{ $viewingStudent->id }}, 'revoke')"
+                                            class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 dark:text-rose-300 dark:bg-rose-950/80 border border-rose-200 dark:border-rose-800 transition-colors inline-flex items-center gap-1.5"
+                                        >
+                                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 0 0 5.636 5.636m12.728 12.728A9 9 0 0 1 5.636 5.636m12.728 12.728L5.636 5.636" />
+                                            </svg>
+                                            <span>{{ __('Revoke Card') }}</span>
+                                        </button>
+                                    @endif
                                 </div>
                             </div>
 
@@ -729,6 +762,72 @@
                                     {!! $viewingStudent->activeToken->qr_svg !!}
                                 </div>
                             @endif
+                        </div>
+                    </div>
+
+                    <!-- Card & Token History Trail (§7.3, T-7.6) -->
+                    <div class="col-span-2 mt-2">
+                        <div class="flex items-center justify-between mb-2">
+                            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                {{ __('ID Card & Token History (§7.3)') }}
+                            </h4>
+                            <span class="text-[11px] text-slate-400">
+                                {{ __('Total cards issued: :count', ['count' => $viewingStudent->tokens->count()]) }}
+                            </span>
+                        </div>
+                        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-2xs">
+                            <table class="w-full text-left text-xs">
+                                <thead class="bg-slate-50 dark:bg-slate-800 text-[10px] uppercase font-bold text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                                    <tr>
+                                        <th class="py-2 px-3">{{ __('Version') }}</th>
+                                        <th class="py-2 px-3">{{ __('Status') }}</th>
+                                        <th class="py-2 px-3">{{ __('Issued') }}</th>
+                                        <th class="py-2 px-3">{{ __('Revocation / History') }}</th>
+                                        <th class="py-2 px-3 text-right">{{ __('Last Scan') }}</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 dark:divide-slate-800 text-[11px]">
+                                    @forelse ($viewingStudent->tokens as $tok)
+                                        <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/50">
+                                            <td class="py-2 px-3 font-mono font-bold text-slate-900 dark:text-white">
+                                                v{{ $tok->version }}
+                                            </td>
+                                            <td class="py-2 px-3">
+                                                @if ($tok->is_active)
+                                                    <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                                                        {{ __('Active') }}
+                                                    </span>
+                                                @else
+                                                    <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">
+                                                        {{ __('Revoked') }}
+                                                    </span>
+                                                @endif
+                                            </td>
+                                            <td class="py-2 px-3 text-slate-600 dark:text-slate-300">
+                                                <div>{{ $tok->issued_at->format('M d, Y H:i') }}</div>
+                                                <div class="text-[10px] text-slate-400">{{ __('By :name', ['name' => $tok->issuedBy?->name ?? 'System']) }}</div>
+                                            </td>
+                                            <td class="py-2 px-3 text-slate-500">
+                                                @if ($tok->revoked_at)
+                                                    <div class="text-rose-600 dark:text-rose-400 font-medium">{{ $tok->revocation_reason ?: __('Revoked') }}</div>
+                                                    <div class="text-[10px] text-slate-400">{{ $tok->revoked_at->format('M d, Y H:i') }} &bull; {{ __('By :name', ['name' => $tok->revokedBy?->name ?? 'Admin']) }}</div>
+                                                @else
+                                                    <span class="text-slate-400 italic">{{ __('Current Active Card') }}</span>
+                                                @endif
+                                            </td>
+                                            <td class="py-2 px-3 text-right text-slate-400 font-mono text-[10px]">
+                                                {{ $tok->last_scanned_at ? $tok->last_scanned_at->format('M d, H:i') : __('Never') }}
+                                            </td>
+                                        </tr>
+                                    @empty
+                                        <tr>
+                                            <td colspan="5" class="py-3 px-3 text-center text-slate-400 italic">
+                                                {{ __('No cards on record.') }}
+                                            </td>
+                                        </tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
                         </div>
                     </div>
                 </div>
@@ -742,6 +841,90 @@
                         {{ __('Close') }}
                     </button>
                 </div>
+            </div>
+        </div>
+    @endif
+
+    <!-- Reissue / Revoke Lost Card Modal (§7.3, T-7.6) -->
+    @if ($showReissueModal)
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+            <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800">
+                <div class="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-2xl flex items-center justify-center {{ $reissueAction === 'revoke' ? 'bg-rose-100 text-rose-600 dark:bg-rose-950 dark:text-rose-400' : 'bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400' }}">
+                            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                                @if ($reissueAction === 'revoke')
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 0 0 5.636 5.636m12.728 12.728A9 9 0 0 1 5.636 5.636m12.728 12.728L5.636 5.636" />
+                                @else
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
+                                @endif
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="text-base font-bold text-slate-900 dark:text-white">
+                                {{ $reissueAction === 'revoke' ? __('Revoke Student Card (§7.3)') : __('Report Lost & Reissue Card (§7.3)') }}
+                            </h3>
+                            <p class="text-xs text-slate-400">
+                                {{ __('Student ID and QR token security management') }}
+                            </p>
+                        </div>
+                    </div>
+                    <button type="button" wire:click="closeReissueModal" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+
+                <form wire:submit.prevent="confirmReissue">
+                    <div class="py-4 space-y-4">
+                        <div class="p-3.5 rounded-2xl {{ $reissueAction === 'revoke' ? 'bg-rose-50 text-rose-800 border border-rose-200 dark:bg-rose-950/60 dark:text-rose-200 dark:border-rose-900' : 'bg-amber-50 text-amber-900 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-900' }} text-xs leading-relaxed">
+                            @if ($reissueAction === 'revoke')
+                                <strong>{{ __('Warning:') }}</strong> {{ __('The student’s currently active QR code will immediately stop working at all attendance gates and kiosks. No replacement card will be issued until reissued.') }}
+                            @else
+                                <strong>{{ __('Immediate Deactivation:') }}</strong> {{ __('The student’s current card will be immediately revoked. A brand-new unguessable token and QR code (next version sequence) will be issued.') }}
+                            @endif
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
+                                {{ __('Reason for Action') }} <span class="text-rose-500">*</span>
+                            </label>
+                            <select wire:model.defer="reissueReason" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-3 py-2.5 mb-2 focus:ring-brand-500">
+                                <option value="Reported lost by student / guardian">{{ __('Reported lost by student / guardian') }}</option>
+                                <option value="Card stolen / security incident">{{ __('Card stolen / security incident') }}</option>
+                                <option value="Card physically damaged / unreadable">{{ __('Card physically damaged / unreadable') }}</option>
+                                <option value="Card returned upon program withdrawal">{{ __('Card returned upon program withdrawal') }}</option>
+                                <option value="Administrative card replacement">{{ __('Administrative card replacement') }}</option>
+                            </select>
+                            <input
+                                type="text"
+                                wire:model.defer="reissueReason"
+                                placeholder="{{ __('Or enter custom reason...') }}"
+                                class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-3 py-2 focus:ring-brand-500"
+                            />
+                            @error('reissueReason')
+                                <p class="text-[11px] text-rose-500 mt-1">{{ $message }}</p>
+                            @enderror
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+                        <button
+                            type="button"
+                            wire:click="closeReissueModal"
+                            class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
+                        >
+                            {{ __('Cancel') }}
+                        </button>
+                        <button
+                            type="submit"
+                            class="px-5 py-2 rounded-xl text-xs font-bold text-white shadow-sm transition-all {{ $reissueAction === 'revoke' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-amber-600 hover:bg-amber-700' }}"
+                        >
+                            {{ $reissueAction === 'revoke' ? __('Confirm Revocation') : __('Confirm & Reissue New Card') }}
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
     @endif

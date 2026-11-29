@@ -141,10 +141,16 @@ Route::middleware(['auth'])->group(function () {
         ->middleware(['role:super_admin|admin', 'two_factor.enforce'])
         ->name('admin.students');
 
-    // Printable Student ID Card PDF (§7.3, T-7.5)
+    // Printable Student ID Card PDF (§7.3, T-7.5) & Lost Card Reissuance (§7.3, T-7.6)
     Route::get('/admin/students/{student}/id-card', [StudentIdCardController::class, 'download'])
         ->middleware(['role:super_admin|admin', 'two_factor.enforce'])
         ->name('admin.students.id-card');
+    Route::post('/admin/students/{student}/id-card/reissue', [StudentIdCardController::class, 'reissue'])
+        ->middleware(['role:super_admin|admin', 'two_factor.enforce'])
+        ->name('admin.students.id-card.reissue');
+    Route::post('/admin/students/{student}/id-card/revoke', [StudentIdCardController::class, 'revoke'])
+        ->middleware(['role:super_admin|admin', 'two_factor.enforce'])
+        ->name('admin.students.id-card.revoke');
     Route::get('/students/{student}/id-card', [StudentIdCardController::class, 'download'])
         ->middleware(['two_factor.enforce'])
         ->name('students.id-card');

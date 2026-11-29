@@ -15,6 +15,7 @@ use App\Models\Enrollment;
 use App\Models\Guardian;
 use App\Models\SchoolClass;
 use App\Models\Student;
+use App\Models\User;
 use App\Notifications\StudentRegisteredNotification;
 use App\Services\FileService;
 use App\Services\QrService;
@@ -98,6 +99,15 @@ class StudentRegistrationManager extends Component
     public bool $showDetailModal = false;
 
     public ?int $viewingStudentId = null;
+
+    // Card Reissuance / Revocation Modal (§7.3, T-7.6)
+    public bool $showReissueModal = false;
+
+    public ?int $reissueStudentId = null;
+
+    public string $reissueReason = 'Reported lost card';
+
+    public string $reissueAction = 'reissue'; // 'reissue' or 'revoke'
 
     public function mount(?int $application = null): void
     {
@@ -398,6 +408,66 @@ class StudentRegistrationManager extends Component
         ]));
     }
 
+    public function openReissueModal(int $studentId, string $action = 'reissue'): void
+    {
+        $institutionId = current_institution_id() ?? 1;
+        $student = Student::where('institution_id', $institutionId)->findOrFail($studentId);
+
+        $this->authorize('manageCard', $student);
+
+        $this->reissueStudentId = $student->id;
+        $this->reissueAction = in_array($action, ['reissue', 'revoke'], true) ? $action : 'reissue';
+        $this->reissueReason = $this->reissueAction === 'reissue'
+            ? 'Reported lost card'
+            : 'Deactivated by administration';
+        $this->showReissueModal = true;
+    }
+
+    public function closeReissueModal(): void
+    {
+        $this->showReissueModal = false;
+        $this->reissueStudentId = null;
+        $this->reissueReason = 'Reported lost card';
+        $this->reissueAction = 'reissue';
+        $this->resetErrorBag();
+    }
+
+    public function confirmReissue(QrService $qrService): void
+    {
+        if (! $this->reissueStudentId) {
+            return;
+        }
+
+        $institutionId = current_institution_id() ?? 1;
+        $student = Student::where('institution_id', $institutionId)->findOrFail($this->reissueStudentId);
+
+        $this->authorize('manageCard', $student);
+
+        $this->validate([
+            'reissueReason' => ['required', 'string', 'min:3', 'max:255'],
+        ]);
+
+        /** @var User|null $user */
+        $user = auth()->user();
+
+        if ($this->reissueAction === 'revoke') {
+            $revoked = $qrService->revokeActiveToken($student, $this->reissueReason, $user);
+            if ($revoked) {
+                session()->flash('success', __('Card for :name has been permanently revoked. Attendance check-ins with this card will fail immediately.', ['name' => $student->full_name]));
+            } else {
+                session()->flash('error', __('Student :name does not have an active card to revoke.', ['name' => $student->full_name]));
+            }
+        } else {
+            $result = $qrService->reissueToken($student, $this->reissueReason, $user);
+            session()->flash('success', __('New ID card (v:version) has been reissued for :name. The previous card has been permanently revoked.', [
+                'name' => $student->full_name,
+                'version' => $result['token']->version,
+            ]));
+        }
+
+        $this->closeReissueModal();
+    }
+
     public function render(): View
     {
         $institutionId = current_institution_id() ?? 1;
@@ -456,7 +526,7 @@ class StudentRegistrationManager extends Component
         if ($this->viewingStudentId) {
             $viewingStudent = Student::where('institution_id', $institutionId)
                 ->where('id', $this->viewingStudentId)
-                ->with(['classes', 'guardians', 'emergencyContacts', 'photo', 'registeredBy', 'tokens', 'activeToken'])
+                ->with(['classes', 'guardians', 'emergencyContacts', 'photo', 'registeredBy', 'tokens.issuedBy', 'tokens.revokedBy', 'activeToken'])
                 ->first();
         }
 
