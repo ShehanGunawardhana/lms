@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\StudentKind;
 use App\Enums\StudentStatus;
+use App\Services\StudentIdGeneratorService;
 use App\Support\Traits\BelongsToInstitution;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -211,5 +212,13 @@ class Student extends Model
         $padded = str_pad((string) $count, 4, '0', STR_PAD_LEFT);
 
         return "{$prefix}-{$year}-{$padded}-{$random}";
+    }
+
+    /**
+     * Generate an institution-unique Institute Student ID format (e.g. INS-26-00001) (§7.3).
+     */
+    public static function generateInstituteStudentId(int $institutionId, ?string $customFormat = null): string
+    {
+        return app(StudentIdGeneratorService::class)->generate($institutionId, $customFormat);
     }
 }

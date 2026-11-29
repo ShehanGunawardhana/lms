@@ -15,6 +15,7 @@ use App\Livewire\Admin\ClassScheduleManager;
 use App\Livewire\Admin\NurseryStudentManager;
 use App\Livewire\Admin\ParentApprovalsQueue;
 use App\Livewire\Admin\PortfolioReviewQueue;
+use App\Livewire\Admin\StudentRegistrationManager;
 use App\Livewire\Admin\TeacherInvite;
 use App\Livewire\Admin\UserManager;
 use App\Livewire\Auth\AcceptInvitation;
@@ -133,6 +134,11 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/admin/users', UserManager::class)
         ->middleware(['role:super_admin|admin', 'two_factor.enforce'])
         ->name('admin.users');
+
+    // Institute Student Registration & Registry (§5.3, §7.3, T-7.3)
+    Route::get('/admin/students', StudentRegistrationManager::class)
+        ->middleware(['role:super_admin|admin', 'two_factor.enforce'])
+        ->name('admin.students');
 
     // Lecturer Portfolio Approval Queue (§5.5, T-2.3)
     Route::get('/admin/portfolios', PortfolioReviewQueue::class)
