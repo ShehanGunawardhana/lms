@@ -20,6 +20,7 @@ use App\Livewire\Admin\StudentRegistrationManager;
 use App\Livewire\Admin\TeacherInvite;
 use App\Livewire\Admin\UserManager;
 use App\Livewire\Auth\AcceptInvitation;
+use App\Livewire\Auth\StudentActivation;
 use App\Livewire\Auth\TwoFactorSetup;
 use App\Livewire\Parent\ParentActivityFeed;
 use App\Livewire\Parent\ParentActivityShow;
@@ -33,6 +34,7 @@ use App\Livewire\Public\PublicApplicationForm;
 use App\Livewire\Student\AssignmentList;
 use App\Livewire\Student\AssignmentShow;
 use App\Livewire\Student\QuizAttemptRunner;
+use App\Livewire\Student\StudentDashboard;
 use App\Livewire\Student\StudentProfile;
 use App\Livewire\Teacher\ActivityManager;
 use App\Livewire\Teacher\ActivityReviewManager;
@@ -73,6 +75,11 @@ Route::get('/classes', ClassCatalog::class)->name('public.classes');
 
 // Public Student Admission Application Form (§5.3, T-7.1)
 Route::get('/apply/{classId?}', PublicApplicationForm::class)->name('public.apply');
+
+// Student Portal Self-Service Account Activation (§7.2, T-7.8)
+Route::get('/student/activate', StudentActivation::class)
+    ->middleware('guest')
+    ->name('student.activate');
 
 // Authenticated Routes
 Route::middleware(['auth'])->group(function () {
@@ -335,9 +342,9 @@ Route::middleware(['auth'])->group(function () {
         return view('dashboards.parent');
     })->middleware('role:parent')->name('parent.dashboard');
 
-    Route::get('/student/dashboard', function () {
-        return view('dashboards.student');
-    })->middleware('role:student')->name('student.dashboard');
+    Route::get('/student/dashboard', StudentDashboard::class)
+        ->middleware(['role:student', 'two_factor.enforce'])
+        ->name('student.dashboard');
 
     Route::get('/cashier/dashboard', function () {
         return view('dashboards.cashier');

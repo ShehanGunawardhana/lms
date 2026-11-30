@@ -83,5 +83,12 @@
             </a>
         </div>
     @endif
+
+    <div class="pt-2 text-center text-xs text-slate-500">
+        {{ __('Enrolled student?') }}
+        <a href="{{ route('student.activate') }}" class="font-bold text-accent-600 hover:text-accent-700 hover:underline ml-1">
+            {{ __('Activate Student Portal (§7.2)') }}
+        </a>
+    </div>
 </form>
 @endsection

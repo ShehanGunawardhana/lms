@@ -7,6 +7,7 @@ namespace App\Livewire\Admin;
 use App\Contracts\SmsChannelInterface;
 use App\Enums\ApplicationStatus;
 use App\Enums\EnrollmentStatus;
+use App\Enums\RoleName;
 use App\Enums\StudentKind;
 use App\Enums\StudentStatus;
 use App\Models\Application;
@@ -25,6 +26,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -108,6 +110,15 @@ class StudentRegistrationManager extends Component
     public string $reissueReason = 'Reported lost card';
 
     public string $reissueAction = 'reissue'; // 'reissue' or 'revoke'
+
+    // Student Login Provisioning Modal (§7.2, T-7.8)
+    public bool $showProvisionModal = false;
+
+    public ?int $provisionStudentId = null;
+
+    public string $provisionEmail = '';
+
+    public string $provisionPassword = '';
 
     public function mount(?int $application = null): void
     {
@@ -466,6 +477,90 @@ class StudentRegistrationManager extends Component
         }
 
         $this->closeReissueModal();
+    }
+
+    public function openProvisionModal(int $studentId): void
+    {
+        $institutionId = current_institution_id() ?? 1;
+        $student = Student::where('institution_id', $institutionId)->findOrFail($studentId);
+
+        $this->provisionStudentId = $student->id;
+        $this->provisionEmail = strtolower($student->student_code).'@student.'.(config('app.domain') ?: 'institute.internal');
+        $this->provisionPassword = 'Password#'.date('Y');
+        $this->showProvisionModal = true;
+    }
+
+    public function closeProvisionModal(): void
+    {
+        $this->showProvisionModal = false;
+        $this->provisionStudentId = null;
+        $this->provisionEmail = '';
+        $this->provisionPassword = '';
+        $this->resetErrorBag();
+    }
+
+    public function confirmProvisionLogin(): void
+    {
+        if (! $this->provisionStudentId) {
+            return;
+        }
+
+        $institutionId = current_institution_id() ?? 1;
+        $student = Student::where('institution_id', $institutionId)->findOrFail($this->provisionStudentId);
+
+        $this->validate([
+            'provisionEmail' => ['required', 'email', 'max:255'],
+            'provisionPassword' => ['required', 'string', 'min:8'],
+        ]);
+
+        $cleanEmail = strtolower(trim($this->provisionEmail));
+
+        $existingUser = User::where('email', $cleanEmail)->first();
+        if ($existingUser !== null && (int) $existingUser->id !== (int) $student->user_id) {
+            $this->addError('provisionEmail', __('This email address is already associated with another user account.'));
+
+            return;
+        }
+
+        DB::transaction(function () use ($student, $cleanEmail, $institutionId) {
+            if ($student->user_id !== null) {
+                /** @var User|null $user */
+                $user = User::find($student->user_id);
+                if ($user !== null) {
+                    $user->update([
+                        'email' => $cleanEmail,
+                        'password' => Hash::make($this->provisionPassword),
+                        'status' => 'active',
+                    ]);
+                    $user->assignRole(RoleName::Student->value);
+
+                    return;
+                }
+            }
+
+            /** @var User $user */
+            $user = User::create([
+                'institution_id' => $institutionId,
+                'name' => $student->full_name,
+                'email' => $cleanEmail,
+                'password' => Hash::make($this->provisionPassword),
+                'status' => 'active',
+                'email_verified_at' => now(),
+            ]);
+
+            $user->assignRole(RoleName::Student->value);
+
+            $student->update([
+                'user_id' => $user->id,
+            ]);
+        });
+
+        session()->flash('success', __('Student portal login provisioned for :name (:email).', [
+            'name' => $student->full_name,
+            'email' => $cleanEmail,
+        ]));
+
+        $this->closeProvisionModal();
     }
 
     public function render(): View
