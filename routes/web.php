@@ -32,6 +32,7 @@ use App\Livewire\Public\ClassCatalog;
 use App\Livewire\Public\LecturerDirectory;
 use App\Livewire\Public\LecturerPortfolioPage;
 use App\Livewire\Public\PublicApplicationForm;
+use App\Livewire\Station\AttendanceStation;
 use App\Livewire\Student\AssignmentList;
 use App\Livewire\Student\AssignmentShow;
 use App\Livewire\Student\QuizAttemptRunner;
@@ -364,10 +365,10 @@ Route::middleware(['auth'])->group(function () {
         return view('dashboards.attendance');
     })->middleware('role:super_admin|admin|attendance_marshal')->name('attendance.dashboard');
 
-    // Station Mode (Kiosk) Routes
-    Route::get('/station/attendance', function () {
-        return view('stations.attendance');
-    })->middleware('role:super_admin|admin|attendance_marshal')->name('station.attendance');
+    // Station Mode (Kiosk) Routes (§7.4, T-8.2)
+    Route::get('/station/attendance', AttendanceStation::class)
+        ->middleware(['role:super_admin|admin|attendance_marshal', 'two_factor.enforce'])
+        ->name('station.attendance');
 
     Route::get('/station/printing', function () {
         return view('stations.printing');

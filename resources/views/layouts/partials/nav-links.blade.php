@@ -135,11 +135,11 @@
             <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">{{ __('Operations') }}</p>
         </div>
 
-        <a href="{{ Route::has('attendance.index') ? route('attendance.index') : url('/attendance') }}" class="group flex items-center px-3 py-2.5 text-sm font-medium rounded-xl transition-all duration-150 {{ request()->is('attendance*') ? 'bg-brand-600 text-white shadow-md shadow-brand-600/30' : 'text-slate-300 hover:text-white hover:bg-slate-800' }}">
-            <svg class="mr-3 shrink-0 h-5 w-5 {{ request()->is('attendance*') ? 'text-white' : 'text-slate-400 group-hover:text-white' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <a href="{{ Route::has('station.attendance') ? route('station.attendance') : url('/station/attendance') }}" class="group flex items-center px-3 py-2.5 text-sm font-medium rounded-xl transition-all duration-150 {{ (request()->is('attendance*') || request()->is('station/attendance*')) ? 'bg-brand-600 text-white shadow-md shadow-brand-600/30 font-semibold' : 'text-slate-300 hover:text-white hover:bg-slate-800' }}">
+            <svg class="mr-3 shrink-0 h-5 w-5 {{ (request()->is('attendance*') || request()->is('station/attendance*')) ? 'text-white' : 'text-slate-400 group-hover:text-white' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
             </svg>
-            <span>{{ __('QR Attendance') }}</span>
+            <span>{{ __('Attendance Station') }}</span>
         </a>
 
         <a href="{{ Route::has('finance.payments') ? route('finance.payments') : url('/finance/payments') }}" class="group flex items-center px-3 py-2.5 text-sm font-medium rounded-xl transition-all duration-150 {{ request()->is('finance*') ? 'bg-brand-600 text-white shadow-md shadow-brand-600/30' : 'text-slate-300 hover:text-white hover:bg-slate-800' }}">
