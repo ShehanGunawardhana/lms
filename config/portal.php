@@ -44,6 +44,7 @@ return [
         'window_after_min' => (int) env('PORTAL_ATTENDANCE_WINDOW_AFTER_MIN', 30),
         'late_after_min' => (int) env('PORTAL_ATTENDANCE_LATE_AFTER_MIN', 15),
         'block_if_unpaid' => (bool) env('PORTAL_ATTENDANCE_BLOCK_IF_UNPAID', false),
+        'scan_rate_limit_per_min' => (int) env('PORTAL_ATTENDANCE_SCAN_RATE_LIMIT_PER_MIN', 120),
     ],
 
     /*

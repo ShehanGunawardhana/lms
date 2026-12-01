@@ -6,23 +6,30 @@ use App\Contracts\SmsChannelInterface;
 use App\Contracts\WhatsAppChannelInterface;
 use App\Models\Assignment;
 use App\Models\AssignmentSubmission;
+use App\Models\AttendanceRecord;
 use App\Models\Question;
 use App\Models\Quiz;
 use App\Models\QuizAttempt;
+use App\Models\ScanLog;
 use App\Models\Student;
 use App\Policies\AssignmentPolicy;
 use App\Policies\AssignmentSubmissionPolicy;
+use App\Policies\AttendanceRecordPolicy;
 use App\Policies\QuestionPolicy;
 use App\Policies\QuizAttemptPolicy;
 use App\Policies\QuizPolicy;
+use App\Policies\ScanLogPolicy;
 use App\Policies\StudentPolicy;
 use App\Services\InstitutionContext;
 use App\Services\Notifications\Channels\LogSmsChannel;
 use App\Services\Notifications\Channels\LogWhatsAppChannel;
 use App\Services\SettingsService;
 use App\Support\Security\PortalTwoFactorProvider;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Cache\Repository;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 use PragmaRX\Google2FA\Google2FA;
@@ -58,5 +65,16 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Question::class, QuestionPolicy::class);
         Gate::policy(Quiz::class, QuizPolicy::class);
         Gate::policy(QuizAttempt::class, QuizAttemptPolicy::class);
+        Gate::policy(AttendanceRecord::class, AttendanceRecordPolicy::class);
+        Gate::policy(ScanLog::class, ScanLogPolicy::class);
+
+        // Rate limiting for the attendance QR scan endpoint (§14, T-8.3)
+        RateLimiter::for('attendance-scan', function (Request $request) {
+            $maxPerMinute = (int) portal_setting('attendance.scan_rate_limit_per_min', 120);
+            $user = $request->user();
+            $key = ($user !== null ? (string) $user->id : 'guest').'|'.$request->ip();
+
+            return Limit::perMinute(max(1, $maxPerMinute))->by($key);
+        });
     }
 }

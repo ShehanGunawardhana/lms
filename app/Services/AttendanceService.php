@@ -657,6 +657,7 @@ class AttendanceService
             'station' => $station,
             'scanned_by' => $scannedBy?->id,
             'raw_payload_hash' => $payloadHash,
+            'ip_address' => request()->ip(),
             'notes' => $notes,
         ]);
     }

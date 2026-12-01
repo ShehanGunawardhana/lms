@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\RoleName;
+use App\Http\Controllers\AttendanceScanController;
 use App\Http\Controllers\ChunkUploadController;
 use App\Http\Controllers\FileDownloadController;
 use App\Http\Controllers\LocaleController;
@@ -20,6 +21,7 @@ use App\Livewire\Admin\PortfolioReviewQueue;
 use App\Livewire\Admin\StudentRegistrationManager;
 use App\Livewire\Admin\TeacherInvite;
 use App\Livewire\Admin\UserManager;
+use App\Livewire\Attendance\AttendanceDashboard;
 use App\Livewire\Auth\AcceptInvitation;
 use App\Livewire\Auth\StudentActivation;
 use App\Livewire\Auth\TwoFactorSetup;
@@ -361,14 +363,18 @@ Route::middleware(['auth'])->group(function () {
         return view('dashboards.printing');
     })->middleware('role:super_admin|admin|printing_staff')->name('printing.dashboard');
 
-    Route::get('/attendance/dashboard', function () {
-        return view('dashboards.attendance');
-    })->middleware('role:super_admin|admin|attendance_marshal')->name('attendance.dashboard');
+    Route::get('/attendance/dashboard', AttendanceDashboard::class)
+        ->middleware(['role:super_admin|admin|attendance_marshal', 'two_factor.enforce'])
+        ->name('attendance.dashboard');
 
-    // Station Mode (Kiosk) Routes (§7.4, T-8.2)
+    // Station Mode (Kiosk) Routes (§7.4, T-8.2, T-8.3)
     Route::get('/station/attendance', AttendanceStation::class)
         ->middleware(['role:super_admin|admin|attendance_marshal', 'two_factor.enforce'])
         ->name('station.attendance');
+
+    Route::post('/station/attendance/scan', [AttendanceScanController::class, 'scan'])
+        ->middleware(['role:super_admin|admin|attendance_marshal', 'two_factor.enforce', 'throttle:attendance-scan'])
+        ->name('station.attendance.scan');
 
     Route::get('/station/printing', function () {
         return view('stations.printing');

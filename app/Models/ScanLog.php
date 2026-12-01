@@ -21,6 +21,7 @@ use Illuminate\Support\Carbon;
  * @property string $station
  * @property int|null $scanned_by
  * @property string|null $raw_payload_hash
+ * @property string|null $ip_address
  * @property string|null $notes
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -44,6 +45,7 @@ class ScanLog extends Model
         'station',
         'scanned_by',
         'raw_payload_hash',
+        'ip_address',
         'notes',
     ];
 

@@ -17,6 +17,7 @@ use App\Services\AttendanceService;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
@@ -96,6 +97,47 @@ class AttendanceStation extends Component
         }
 
         $institutionId = current_institution_id() ?? ($operator->institution_id ?? 1);
+
+        // Rate limit rapid-fire station scan attempts (§14, T-8.3)
+        $rateLimitKey = 'attendance-scan-livewire:'.$operator->id.'|'.request()->ip();
+        $maxPerMinute = (int) portal_setting('attendance.scan_rate_limit_per_min', 120);
+
+        if (RateLimiter::tooManyAttempts($rateLimitKey, max(1, $maxPerMinute))) {
+            $retryAfter = RateLimiter::availableIn($rateLimitKey);
+
+            if (function_exists('audit')) {
+                audit(
+                    'attendance.scan_rate_limited',
+                    "Attendance station scan rate limit exceeded by operator {$operator->name}",
+                    $operator,
+                    ['ip_address' => request()->ip(), 'retry_after' => $retryAfter],
+                    $operator
+                );
+            }
+
+            $this->lastScanResult = [
+                'ok' => false,
+                'requires_picker' => false,
+                'result_value' => 'rate_limited',
+                'result_label' => __('Rate Limit Exceeded'),
+                'attendance_status' => null,
+                'attendance_status_label' => null,
+                'tone' => 'red',
+                'message' => __('Too many scan attempts. Please wait :seconds seconds before scanning again (§14).', ['seconds' => $retryAfter]),
+                'student' => null,
+                'session' => null,
+                'payment_cleared' => false,
+                'today_classes' => [],
+                'scanned_at' => now()->setTimezone($this->resolveTimezone((int) $institutionId))->format('H:i:s'),
+            ];
+
+            $this->dispatch('station-scan-feedback', tone: 'red', playSound: $this->soundEnabled);
+
+            return;
+        }
+
+        RateLimiter::hit($rateLimitKey, 60);
+
         $effectiveSessionId = $sessionId ?? $this->selectedSessionId;
 
         $service = app(AttendanceService::class);
