@@ -138,6 +138,22 @@ class Student extends Model
     }
 
     /**
+     * @return HasMany<AttendanceRecord, $this>
+     */
+    public function attendanceRecords(): HasMany
+    {
+        return $this->hasMany(AttendanceRecord::class)->latest('scanned_at');
+    }
+
+    /**
+     * @return HasMany<ScanLog, $this>
+     */
+    public function scanLogs(): HasMany
+    {
+        return $this->hasMany(ScanLog::class)->latest('created_at');
+    }
+
+    /**
      * @return BelongsTo<FileAsset, $this>
      */
     public function photo(): BelongsTo

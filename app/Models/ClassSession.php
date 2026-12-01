@@ -145,4 +145,20 @@ class ClassSession extends Model
     {
         return $this->hasMany(Quiz::class, 'class_session_id');
     }
+
+    /**
+     * @return HasMany<AttendanceRecord, $this>
+     */
+    public function attendanceRecords(): HasMany
+    {
+        return $this->hasMany(AttendanceRecord::class, 'session_id');
+    }
+
+    /**
+     * @return HasMany<ScanLog, $this>
+     */
+    public function scanLogs(): HasMany
+    {
+        return $this->hasMany(ScanLog::class, 'session_id');
+    }
 }
