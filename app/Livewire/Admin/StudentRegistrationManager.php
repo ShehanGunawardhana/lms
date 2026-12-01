@@ -19,6 +19,7 @@ use App\Models\Student;
 use App\Models\User;
 use App\Notifications\StudentRegisteredNotification;
 use App\Services\FileService;
+use App\Services\FreeCardService;
 use App\Services\QrService;
 use App\Services\StudentIdGeneratorService;
 use Illuminate\Contracts\View\View;
@@ -120,6 +121,17 @@ class StudentRegistrationManager extends Component
 
     public string $provisionPassword = '';
 
+    // Free Card Direct Issuance on Registration (§5.4, T-7.9)
+    public bool $grant_free_card = false;
+
+    public string $free_card_type = 'full';
+
+    public string $free_card_reason = 'Merit scholarship';
+
+    public string $free_card_review_on = '';
+
+    public string $free_card_expires_on = '';
+
     public function mount(?int $application = null): void
     {
         $appId = $application ?? (request()->has('application') ? (int) request()->query('application') : null);
@@ -212,6 +224,12 @@ class StudentRegistrationManager extends Component
             $this->selectedClasses = [];
         }
 
+        $this->grant_free_card = false;
+        $this->free_card_type = 'full';
+        $this->free_card_reason = 'Merit scholarship';
+        $this->free_card_review_on = '';
+        $this->free_card_expires_on = '';
+
         $this->student_code = app(StudentIdGeneratorService::class)->generate($institutionId);
         $this->showRegistrationModal = true;
     }
@@ -221,6 +239,7 @@ class StudentRegistrationManager extends Component
         $this->showRegistrationModal = false;
         $this->selectedApplicationId = null;
         $this->photo = null;
+        $this->grant_free_card = false;
         $this->resetValidation();
     }
 
@@ -355,6 +374,17 @@ class StudentRegistrationManager extends Component
 
             // 5. Generate active QR card token with hashed storage (§7.3, T-7.4)
             app(QrService::class)->generateToken($student, auth()->user());
+
+            // 5b. Grant initial Free Card if selected (§5.4, T-7.9)
+            if ($this->grant_free_card) {
+                app(FreeCardService::class)->grant($student, [
+                    'type' => $this->free_card_type,
+                    'reason' => $this->free_card_reason,
+                    'starts_on' => now(),
+                    'review_on' => $this->free_card_review_on ?: null,
+                    'expires_on' => $this->free_card_expires_on ?: null,
+                ], auth()->user());
+            }
 
             // 6. Update Application record if applicable (§5.3)
             if ($application) {

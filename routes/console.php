@@ -13,3 +13,6 @@ Artisan::command('inspire', function () {
 // Nursery Module Automated Scheduled Jobs (§6.1, T-4.10)
 Schedule::command('nursery:check-video-health')->dailyAt('02:00');
 Schedule::command('nursery:send-deadline-reminders --hours=24')->hourly();
+
+// Free-Card Management Review Reminders & Expirations (§5.4, T-7.9)
+Schedule::command('free-cards:check-reviews --days=7')->dailyAt('07:00');

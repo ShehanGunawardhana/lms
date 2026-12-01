@@ -164,12 +164,21 @@
                                         </p>
                                     </div>
                                     <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
-                                        <span class="text-emerald-700 dark:text-emerald-400 font-semibold text-[11px] inline-flex items-center gap-1">
-                                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
-                                            </svg>
-                                            {{ __('Enrolled') }}
-                                        </span>
+                                        @php
+                                            $freeCard = $student->getActiveFreeCard($class->id);
+                                        @endphp
+                                        @if ($freeCard)
+                                            <span class="text-emerald-700 dark:text-emerald-300 font-semibold text-[11px] inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/60">
+                                                ✓ {{ $freeCard->isFull() ? __('Free Card: 100% Waiver') : __('Free Card: 50% Concession') }}
+                                            </span>
+                                        @else
+                                            <span class="text-emerald-700 dark:text-emerald-400 font-semibold text-[11px] inline-flex items-center gap-1">
+                                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                                                </svg>
+                                                {{ __('Enrolled') }}
+                                            </span>
+                                        @endif
                                         <div class="flex items-center gap-2">
                                             <a href="{{ route('student.assignments.index') }}" class="px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 dark:text-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors">
                                                 {{ __('Coursework') }}

@@ -43,6 +43,8 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, Enrollment> $enrollments
  * @property-read Collection<int, EmergencyContact> $emergencyContacts
  * @property-read Collection<int, AuthorizedPickup> $authorizedPickups
+ * @property-read Collection<int, FreeCard> $freeCards
+ * @property-read Collection<int, FreeCard> $activeFreeCards
  * @property-read string $full_name
  * @property-read int $age_years
  */
@@ -200,6 +202,56 @@ class Student extends Model
     public function activeToken(): HasOne
     {
         return $this->hasOne(StudentToken::class)->where('is_active', true)->latestOfMany();
+    }
+
+    /**
+     * @return HasMany<FreeCard, $this>
+     */
+    public function freeCards(): HasMany
+    {
+        return $this->hasMany(FreeCard::class)->latest('starts_on');
+    }
+
+    /**
+     * @return HasMany<FreeCard, $this>
+     */
+    public function activeFreeCards(): HasMany
+    {
+        return $this->hasMany(FreeCard::class)->active();
+    }
+
+    /**
+     * Determine if this student holds an active free card (full or half) that applies to the given class.
+     */
+    public function hasActiveFreeCard(?int $classId = null): bool
+    {
+        return $this->getActiveFreeCard($classId) !== null;
+    }
+
+    /**
+     * Get the highest benefit active free card for this student applying to the given class.
+     * Full waiver takes precedence over half concession.
+     */
+    public function getActiveFreeCard(?int $classId = null): ?FreeCard
+    {
+        /** @var Collection<int, FreeCard> $activeCards */
+        $activeCards = $this->relationLoaded('activeFreeCards')
+            ? $this->activeFreeCards
+            : $this->activeFreeCards()->get();
+
+        $matchingCards = $activeCards->filter(fn (FreeCard $card) => $card->appliesToClass($classId));
+
+        if ($matchingCards->isEmpty()) {
+            return null;
+        }
+
+        // Full cards take priority over half cards
+        $full = $matchingCards->first(fn (FreeCard $card) => $card->isFull());
+        if ($full !== null) {
+            return $full;
+        }
+
+        return $matchingCards->first();
     }
 
     /**

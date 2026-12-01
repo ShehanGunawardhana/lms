@@ -420,6 +420,8 @@ class StudentProfile extends Component
             'tokens.issuedBy',
             'tokens.revokedBy',
             'activeToken',
+            'freeCards.schoolClass',
+            'freeCards.grantedBy',
             'assignmentSubmissions.assignment.schoolClass',
             'quizAttempts.quiz.schoolClass',
             'activitySubmissions.activity',

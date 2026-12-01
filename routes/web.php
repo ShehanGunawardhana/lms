@@ -13,6 +13,7 @@ use App\Livewire\Admin\AuditLogViewer;
 use App\Livewire\Admin\ClassEnrollmentManager;
 use App\Livewire\Admin\ClassManager;
 use App\Livewire\Admin\ClassScheduleManager;
+use App\Livewire\Admin\FreeCardManager;
 use App\Livewire\Admin\NurseryStudentManager;
 use App\Livewire\Admin\ParentApprovalsQueue;
 use App\Livewire\Admin\PortfolioReviewQueue;
@@ -173,6 +174,11 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/student/profile', StudentProfile::class)
         ->middleware(['two_factor.enforce'])
         ->name('student.profile');
+
+    // Free-Card Management (§5.4, T-7.9)
+    Route::get('/admin/free-cards', FreeCardManager::class)
+        ->middleware(['role:super_admin|admin', 'two_factor.enforce'])
+        ->name('admin.free-cards.index');
 
     // Lecturer Portfolio Approval Queue (§5.5, T-2.3)
     Route::get('/admin/portfolios', PortfolioReviewQueue::class)

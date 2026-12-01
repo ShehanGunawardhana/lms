@@ -739,20 +739,59 @@
                 </div>
             </div>
 
-            <!-- Payment & Fee Ledger (§10 / Phase 10) -->
+            <!-- Payment & Fee Ledger & Free Cards (§5.4, §10) -->
             <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-4">
-                    <h3 class="text-sm font-bold uppercase tracking-wider text-slate-400">{{ __('Fee & Payment History (§10)') }}</h3>
-                    <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                        {{ __('Phase 10 Ready') }}
-                    </span>
-                </div>
-                <div class="text-xs text-slate-500 leading-relaxed space-y-3">
-                    <p>{{ __('Monthly class fee slips, automated receipts, grace period alerts, and online gateway transactions attach here.') }}</p>
-                    <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 text-slate-400 italic text-center">
-                        {{ __('All enrolled fees in good standing. No overdue invoices.') }}
+                    <div>
+                        <h3 class="text-sm font-bold uppercase tracking-wider text-slate-400">{{ __('Fee & Concessions Ledger (§5.4, §10)') }}</h3>
                     </div>
+                    @if ($student->hasActiveFreeCard())
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                            {{ __('Fee Concession Active') }}
+                        </span>
+                    @else
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                            {{ __('Standard Fee Gating') }}
+                        </span>
+                    @endif
                 </div>
+
+                @if ($student->freeCards->isNotEmpty())
+                    <div class="space-y-3 mb-4">
+                        <p class="text-[11px] font-bold uppercase text-slate-400 tracking-wider">{{ __('Institutional Free Cards (§5.4)') }}</p>
+                        @foreach ($student->freeCards as $fc)
+                            <div class="p-3.5 rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 text-xs space-y-1.5">
+                                <div class="flex items-center justify-between">
+                                    <span class="px-2 py-0.5 rounded text-[10px] font-bold border {{ $fc->type->badgeClass() }}">
+                                        {{ $fc->type->label() }}
+                                    </span>
+                                    <span class="px-2 py-0.5 rounded text-[10px] font-bold border {{ $fc->status->badgeClass() }}">
+                                        {{ $fc->status->label() }}
+                                    </span>
+                                </div>
+                                <p class="font-semibold text-slate-900 dark:text-white">{{ $fc->reason }}</p>
+                                <div class="flex flex-wrap items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-200/60 dark:border-slate-700/60">
+                                    <span>{{ $fc->schoolClass?->title ?? __('All Enrolled Classes') }}</span>
+                                    <span>{{ __('Review') }}: {{ $fc->review_on ? $fc->review_on->format('Y-m-d') : __('None') }}</span>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @else
+                    <div class="text-xs text-slate-500 leading-relaxed space-y-3">
+                        <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 text-slate-400 italic text-center">
+                            {{ __('No free cards or fee waivers currently active for this student.') }}
+                        </div>
+                    </div>
+                @endif
+
+                @hasanyrole('super_admin|admin')
+                    <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+                        <a href="{{ route('admin.free-cards.index') }}?student={{ $student->id }}" class="text-xs font-bold text-brand-600 hover:text-brand-700 dark:text-brand-400 hover:underline inline-flex items-center gap-1">
+                            <span>{{ __('Manage / Grant Free Card') }}</span> &rarr;
+                        </a>
+                    </div>
+                @endhasanyrole
             </div>
 
             <!-- Print History (§9 / Phase 9) -->
