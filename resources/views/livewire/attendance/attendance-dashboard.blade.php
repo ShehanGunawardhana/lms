@@ -8,6 +8,11 @@
             </p>
         </div>
         <div class="flex items-center gap-2">
+            @hasanyrole('super_admin|admin|attendance_marshal|teacher')
+                <a href="{{ route('admin.attendance.reports') }}" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-700 bg-white hover:bg-slate-50 dark:text-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 inline-flex items-center gap-1.5 transition-all">
+                    <span>{{ __('Reports & Alerts (§13)') }}</span>
+                </a>
+            @endhasanyrole
             @hasanyrole('super_admin|admin')
                 <a href="{{ route('admin.attendance.manual') }}" class="px-4 py-2.5 rounded-xl text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 dark:text-indigo-300 dark:bg-indigo-950/60 dark:hover:bg-indigo-900 border border-indigo-200 dark:border-indigo-800 inline-flex items-center gap-1.5 transition-all">
                     <span>{{ __('Manual Attendance (§7.4)') }}</span>

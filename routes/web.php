@@ -10,6 +10,7 @@ use App\Http\Controllers\StudentIdCardController;
 use App\Http\Responses\LoginResponse;
 use App\Livewire\Admin\AcademicRolloverManager;
 use App\Livewire\Admin\AcademicStructureManager;
+use App\Livewire\Admin\AttendanceReportManager;
 use App\Livewire\Admin\AuditLogViewer;
 use App\Livewire\Admin\ClassEnrollmentManager;
 use App\Livewire\Admin\ClassManager;
@@ -372,6 +373,11 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/admin/attendance/manual', ManualAttendanceManager::class)
         ->middleware(['role:super_admin|admin', 'two_factor.enforce'])
         ->name('admin.attendance.manual');
+
+    // Attendance Reports & Parent Absence Alerts (§7.4, §13, T-8.5)
+    Route::get('/admin/attendance/reports', AttendanceReportManager::class)
+        ->middleware(['role:super_admin|admin|attendance_marshal|teacher', 'two_factor.enforce'])
+        ->name('admin.attendance.reports');
 
     // Station Mode (Kiosk) Routes (§7.4, T-8.2, T-8.3)
     Route::get('/station/attendance', AttendanceStation::class)

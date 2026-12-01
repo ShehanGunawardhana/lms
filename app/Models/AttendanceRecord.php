@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $scanned_by
  * @property AttendanceMethod $method
  * @property string|null $manual_reason
+ * @property Carbon|null $absence_notified_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Institution|null $institution
@@ -43,6 +44,7 @@ class AttendanceRecord extends Model
         'scanned_by',
         'method',
         'manual_reason',
+        'absence_notified_at',
     ];
 
     /**
@@ -54,6 +56,7 @@ class AttendanceRecord extends Model
             'status' => AttendanceStatus::class,
             'method' => AttendanceMethod::class,
             'scanned_at' => 'datetime',
+            'absence_notified_at' => 'datetime',
         ];
     }
 
