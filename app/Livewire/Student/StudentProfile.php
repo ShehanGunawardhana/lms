@@ -486,6 +486,8 @@ class StudentProfile extends Component
             'freeCards.schoolClass',
             'freeCards.grantedBy',
             'statusLogs.changedBy',
+            'attendanceRecords.session.schoolClass',
+            'attendanceRecords.scannedBy',
             'assignmentSubmissions.assignment.schoolClass',
             'quizAttempts.quiz.schoolClass',
             'activitySubmissions.activity',

@@ -463,6 +463,13 @@ class AttendanceService
             throw new InvalidArgumentException(__('Student and session must belong to the same institution.'));
         }
 
+        $previousRecord = AttendanceRecord::where('session_id', $session->id)
+            ->where('student_id', $student->id)
+            ->first();
+
+        $previousStatus = $previousRecord !== null ? $previousRecord->status->value : null;
+        $previousMethod = $previousRecord !== null ? $previousRecord->method->value : null;
+
         $record = AttendanceRecord::updateOrCreate(
             [
                 'session_id' => $session->id,
@@ -487,6 +494,8 @@ class AttendanceService
                     'student_id' => $student->id,
                     'student_code' => $student->student_code,
                     'session_id' => $session->id,
+                    'previous_status' => $previousStatus,
+                    'previous_method' => $previousMethod,
                     'status' => $status->value,
                     'reason' => $cleanReason,
                 ],
@@ -495,6 +504,42 @@ class AttendanceService
         }
 
         return $record;
+    }
+
+    /**
+     * Mark all remaining unmarked actively enrolled students in a session as Absent manually with audit reason (§7.4).
+     */
+    public function markRemainingAbsentManual(ClassSession $session, string $reason, User $actor): int
+    {
+        $cleanReason = trim($reason);
+        if ($cleanReason === '') {
+            throw new InvalidArgumentException(__('A reason is required when marking bulk absence manually (§7.4).'));
+        }
+
+        $alreadyMarkedIds = AttendanceRecord::where('session_id', $session->id)
+            ->pluck('student_id')
+            ->all();
+
+        $schoolClass = $session->schoolClass;
+        if ($schoolClass === null) {
+            return 0;
+        }
+
+        $unmarkedStudents = $schoolClass->students()
+            ->wherePivot('status', EnrollmentStatus::Active->value)
+            ->when(! empty($alreadyMarkedIds), fn ($q) => $q->whereNotIn('students.id', $alreadyMarkedIds))
+            ->get();
+
+        $count = 0;
+
+        DB::transaction(function () use ($unmarkedStudents, $session, $cleanReason, $actor, &$count) {
+            foreach ($unmarkedStudents as $student) {
+                $this->markManual($session, $student, AttendanceStatus::Absent, $cleanReason, $actor);
+                $count++;
+            }
+        });
+
+        return $count;
     }
 
     /**

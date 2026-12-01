@@ -58,9 +58,9 @@ class AttendanceRecordPolicy extends BasePolicy
         ]);
     }
 
-    public function markManual(User $user, AttendanceRecord $record): bool
+    public function markManual(User $user, ?AttendanceRecord $record = null): bool
     {
-        if (! $this->belongsToSameInstitution($user, $record)) {
+        if ($record !== null && ! $this->belongsToSameInstitution($user, $record)) {
             return false;
         }
 

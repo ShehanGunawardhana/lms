@@ -809,16 +809,45 @@
             <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-4">
                     <h3 class="text-sm font-bold uppercase tracking-wider text-slate-400">{{ __('Attendance History (§7.4)') }}</h3>
-                    <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
-                        {{ __('Phase 8 Ready') }}
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-brand-100 text-brand-800 dark:bg-brand-950 dark:text-brand-300">
+                        {{ $student->attendanceRecords->count() }} {{ __('Recorded') }}
                     </span>
                 </div>
-                <div class="text-xs text-slate-500 leading-relaxed space-y-3">
-                    <p>{{ __('Real-time attendance logs, late check-in records, and automated absence notifications will appear here once Phase 8 attendance scanning is initiated.') }}</p>
-                    <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 text-slate-400 italic text-center">
-                        {{ __('No absence alerts recorded. Student attendance pass is active and scan-ready.') }}
+
+                @if ($student->attendanceRecords->isNotEmpty())
+                    <div class="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                        @foreach ($student->attendanceRecords as $rec)
+                            <div class="p-3 rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 text-xs flex items-start justify-between gap-2">
+                                <div class="space-y-0.5">
+                                    <p class="font-bold text-slate-900 dark:text-white">
+                                        {{ $rec->session?->schoolClass?->title ?? $rec->session?->title ?? __('Class Session') }}
+                                    </p>
+                                    <p class="text-[11px] text-slate-500 font-mono">
+                                        {{ $rec->session?->date?->format('Y-m-d') ?? $rec->scanned_at?->format('Y-m-d') }} &bull; {{ $rec->method->label() }}
+                                    </p>
+                                    @if ($rec->manual_reason)
+                                        <p class="text-[10px] text-indigo-600 dark:text-indigo-400 italic">"{{ $rec->manual_reason }}"</p>
+                                    @endif
+                                </div>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 {{ $rec->status->badgeClasses() }}">
+                                    {{ $rec->status->label() }}
+                                </span>
+                            </div>
+                        @endforeach
                     </div>
-                </div>
+                @else
+                    <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 text-slate-400 italic text-center text-xs">
+                        {{ __('No attendance check-ins recorded yet. Student attendance pass is active and scan-ready.') }}
+                    </div>
+                @endif
+
+                @hasanyrole('super_admin|admin')
+                    <div class="pt-3 mt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+                        <a href="{{ route('admin.attendance.manual') }}?student={{ $student->id }}" class="text-xs font-bold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 hover:underline">
+                            {{ __('Mark / Override Attendance') }} &rarr;
+                        </a>
+                    </div>
+                @endhasanyrole
             </div>
 
             <!-- Payment & Fee Ledger & Free Cards (§5.4, §10) -->

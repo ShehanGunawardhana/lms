@@ -15,6 +15,7 @@ use App\Livewire\Admin\ClassEnrollmentManager;
 use App\Livewire\Admin\ClassManager;
 use App\Livewire\Admin\ClassScheduleManager;
 use App\Livewire\Admin\FreeCardManager;
+use App\Livewire\Admin\ManualAttendanceManager;
 use App\Livewire\Admin\NurseryStudentManager;
 use App\Livewire\Admin\ParentApprovalsQueue;
 use App\Livewire\Admin\PortfolioReviewQueue;
@@ -366,6 +367,11 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/attendance/dashboard', AttendanceDashboard::class)
         ->middleware(['role:super_admin|admin|attendance_marshal', 'two_factor.enforce'])
         ->name('attendance.dashboard');
+
+    // Manual Attendance Management & Overrides (§7.4, T-8.4)
+    Route::get('/admin/attendance/manual', ManualAttendanceManager::class)
+        ->middleware(['role:super_admin|admin', 'two_factor.enforce'])
+        ->name('admin.attendance.manual');
 
     // Station Mode (Kiosk) Routes (§7.4, T-8.2, T-8.3)
     Route::get('/station/attendance', AttendanceStation::class)
