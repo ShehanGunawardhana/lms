@@ -27,6 +27,11 @@ use Illuminate\Support\Carbon;
  * @property string|null $gender
  * @property int|null $photo_file_id
  * @property StudentStatus|string $status
+ * @property string|null $status_reason
+ * @property Carbon|null $status_changed_at
+ * @property int|null $status_changed_by
+ * @property Carbon|null $suspended_at
+ * @property Carbon|null $left_at
  * @property StudentKind|string $kind
  * @property string|null $medical_notes
  * @property string|null $allergies
@@ -36,6 +41,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $registered_at
  * @property-read User|null $user
  * @property-read User|null $registeredBy
+ * @property-read User|null $statusChangedBy
  * @property-read FileAsset|null $photo
  * @property-read Institution|null $institution
  * @property-read Collection<int, Guardian> $guardians
@@ -45,6 +51,7 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, AuthorizedPickup> $authorizedPickups
  * @property-read Collection<int, FreeCard> $freeCards
  * @property-read Collection<int, FreeCard> $activeFreeCards
+ * @property-read Collection<int, StudentStatusLog> $statusLogs
  * @property-read string $full_name
  * @property-read int $age_years
  */
@@ -64,6 +71,11 @@ class Student extends Model
         'gender',
         'photo_file_id',
         'status',
+        'status_reason',
+        'status_changed_at',
+        'status_changed_by',
+        'suspended_at',
+        'left_at',
         'kind',
         'medical_notes',
         'allergies',
@@ -81,6 +93,9 @@ class Student extends Model
         return [
             'dob' => 'date',
             'registered_at' => 'datetime',
+            'status_changed_at' => 'datetime',
+            'suspended_at' => 'datetime',
+            'left_at' => 'datetime',
             'status' => StudentStatus::class,
             'kind' => StudentKind::class,
             'medical_notes' => 'encrypted',
@@ -102,6 +117,24 @@ class Student extends Model
     public function registeredBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'registered_by');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function statusChangedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'status_changed_by');
+    }
+
+    /**
+     * @return HasMany<StudentStatusLog, $this>
+     */
+    public function statusLogs(): HasMany
+    {
+        return $this->hasMany(StudentStatusLog::class)
+            ->orderByDesc('changed_at')
+            ->orderByDesc('id');
     }
 
     /**
@@ -252,6 +285,38 @@ class Student extends Model
         }
 
         return $matchingCards->first();
+    }
+
+    public function resolvedStatus(): StudentStatus
+    {
+        return $this->status instanceof StudentStatus
+            ? $this->status
+            : StudentStatus::from((string) $this->status);
+    }
+
+    public function isRegistered(): bool
+    {
+        return $this->resolvedStatus() === StudentStatus::Registered;
+    }
+
+    public function isActive(): bool
+    {
+        return $this->resolvedStatus() === StudentStatus::Active;
+    }
+
+    public function isSuspended(): bool
+    {
+        return $this->resolvedStatus() === StudentStatus::Suspended;
+    }
+
+    public function hasLeft(): bool
+    {
+        return $this->resolvedStatus() === StudentStatus::Left;
+    }
+
+    public function canTransitionTo(StudentStatus $target): bool
+    {
+        return $this->resolvedStatus()->canTransitionTo($target);
     }
 
     /**

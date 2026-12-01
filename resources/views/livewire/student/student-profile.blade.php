@@ -35,6 +35,16 @@
                 </a>
             @endif
 
+            @if ($canChangeStatus && ! empty($student->resolvedStatus()->allowedTransitions()))
+                <button
+                    type="button"
+                    wire:click="openStatusModal"
+                    class="px-3 py-1.5 rounded-xl text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 dark:text-indigo-300 dark:bg-indigo-950/80 border border-indigo-200 dark:border-indigo-800 transition-colors inline-flex items-center gap-1.5"
+                >
+                    <span>{{ __('Change Status') }}</span>
+                </button>
+            @endif
+
             @if ($canEdit)
                 <button
                     type="button"
@@ -63,6 +73,28 @@
         </div>
     @endif
 
+    <!-- Suspension / Withdrawal Banner (§5.3) -->
+    @if ($student->isSuspended() || $student->hasLeft())
+        <div class="p-4 rounded-2xl border {{ $student->hasLeft() ? 'bg-rose-50 text-rose-900 border-rose-200 dark:bg-rose-950/60 dark:text-rose-200 dark:border-rose-900' : 'bg-amber-50 text-amber-900 border-amber-200 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-900' }} text-xs flex flex-wrap items-center justify-between gap-3">
+            <div class="space-y-0.5">
+                <p class="font-bold">
+                    {{ $student->hasLeft() ? __('Student Enrollment Closed (Left Institution)') : __('Student Account Temporarily Suspended') }}
+                </p>
+                @if ($student->status_reason)
+                    <p>{{ __('Reason:') }} {{ $student->status_reason }}</p>
+                @endif
+            </div>
+            @if ($student->status_changed_at)
+                <span class="font-mono text-[11px] opacity-80">
+                    {{ $student->status_changed_at->format('M d, Y H:i') }}
+                    @if ($student->statusChangedBy)
+                        &bull; {{ $student->statusChangedBy->name }}
+                    @endif
+                </span>
+            @endif
+        </div>
+    @endif
+
     <!-- Profile Hero Card (§7.2) -->
     <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs">
         <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
@@ -81,7 +113,17 @@
                         </div>
                     @endif
 
-                    @if ($canEdit)
+                    @if ($canChangeStatus && ! empty($student->resolvedStatus()->allowedTransitions()))
+                <button
+                    type="button"
+                    wire:click="openStatusModal"
+                    class="px-3 py-1.5 rounded-xl text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 dark:text-indigo-300 dark:bg-indigo-950/80 border border-indigo-200 dark:border-indigo-800 transition-colors inline-flex items-center gap-1.5"
+                >
+                    <span>{{ __('Change Status') }}</span>
+                </button>
+            @endif
+
+            @if ($canEdit)
                         <button
                             type="button"
                             wire:click="openPhotoModal"
@@ -105,8 +147,8 @@
                         <span class="font-mono text-xs font-bold px-2.5 py-0.5 rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300 border border-brand-200 dark:border-brand-800">
                             {{ $student->student_code }}
                         </span>
-                        <span class="text-[11px] font-bold px-2 py-0.5 rounded-full {{ $student->status === \App\Enums\StudentStatus::Registered ? 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' }}">
-                            {{ $student->status instanceof \App\Enums\StudentStatus ? $student->status->label() : ucfirst((string) $student->status) }}
+                        <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full border {{ $student->resolvedStatus()->badgeClasses() }}">
+                            {{ $student->resolvedStatus()->label() }}
                         </span>
                     </div>
 
@@ -201,7 +243,17 @@
             <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-4">
                     <h3 class="text-sm font-bold uppercase tracking-wider text-slate-400">{{ __('Personal Demographics') }}</h3>
-                    @if ($canEdit)
+                    @if ($canChangeStatus && ! empty($student->resolvedStatus()->allowedTransitions()))
+                <button
+                    type="button"
+                    wire:click="openStatusModal"
+                    class="px-3 py-1.5 rounded-xl text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 dark:text-indigo-300 dark:bg-indigo-950/80 border border-indigo-200 dark:border-indigo-800 transition-colors inline-flex items-center gap-1.5"
+                >
+                    <span>{{ __('Change Status') }}</span>
+                </button>
+            @endif
+
+            @if ($canEdit)
                         <button type="button" wire:click="openEditModal" class="text-xs font-bold text-brand-600 hover:text-brand-700 dark:text-brand-400">
                             {{ __('Edit') }}
                         </button>
@@ -247,7 +299,17 @@
                             {{ __('Encrypted') }}
                         </span>
                     </div>
-                    @if ($canEdit)
+                    @if ($canChangeStatus && ! empty($student->resolvedStatus()->allowedTransitions()))
+                <button
+                    type="button"
+                    wire:click="openStatusModal"
+                    class="px-3 py-1.5 rounded-xl text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 dark:text-indigo-300 dark:bg-indigo-950/80 border border-indigo-200 dark:border-indigo-800 transition-colors inline-flex items-center gap-1.5"
+                >
+                    <span>{{ __('Change Status') }}</span>
+                </button>
+            @endif
+
+            @if ($canEdit)
                         <button type="button" wire:click="openEditModal" class="text-xs font-bold text-brand-600 hover:text-brand-700 dark:text-brand-400">
                             {{ __('Update') }}
                         </button>
@@ -660,7 +722,17 @@
             <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-4">
                     <h3 class="text-sm font-bold uppercase tracking-wider text-slate-400">{{ __('Emergency Contacts') }}</h3>
-                    @if ($canEdit)
+                    @if ($canChangeStatus && ! empty($student->resolvedStatus()->allowedTransitions()))
+                <button
+                    type="button"
+                    wire:click="openStatusModal"
+                    class="px-3 py-1.5 rounded-xl text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 dark:text-indigo-300 dark:bg-indigo-950/80 border border-indigo-200 dark:border-indigo-800 transition-colors inline-flex items-center gap-1.5"
+                >
+                    <span>{{ __('Change Status') }}</span>
+                </button>
+            @endif
+
+            @if ($canEdit)
                         <button
                             type="button"
                             wire:click="openEmergencyContactModal"
@@ -690,7 +762,17 @@
                                 </div>
                             </div>
 
-                            @if ($canEdit)
+                            @if ($canChangeStatus && ! empty($student->resolvedStatus()->allowedTransitions()))
+                <button
+                    type="button"
+                    wire:click="openStatusModal"
+                    class="px-3 py-1.5 rounded-xl text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 dark:text-indigo-300 dark:bg-indigo-950/80 border border-indigo-200 dark:border-indigo-800 transition-colors inline-flex items-center gap-1.5"
+                >
+                    <span>{{ __('Change Status') }}</span>
+                </button>
+            @endif
+
+            @if ($canEdit)
                                 <div class="flex items-center gap-2">
                                     <button
                                         type="button"
@@ -814,6 +896,53 @@
                     </span>
                 </div>
                 <p class="text-xs text-slate-500">{{ __('Direct channels between lecturers, parents, and administrators regarding student progress.') }}</p>
+            </div>
+
+            <!-- Status Transition & Audit History (§5.3, T-7.10) -->
+            <div class="md:col-span-2 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-4">
+                    <h3 class="text-sm font-bold uppercase tracking-wider text-slate-400">{{ __('Student Lifecycle Status Audit (§5.3)') }}</h3>
+                    @if ($canChangeStatus && ! empty($student->resolvedStatus()->allowedTransitions()))
+                        <button
+                            type="button"
+                            wire:click="openStatusModal"
+                            class="text-xs font-bold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 hover:underline"
+                        >
+                            + {{ __('Record Transition') }}
+                        </button>
+                    @endif
+                </div>
+
+                @if ($student->statusLogs->isNotEmpty())
+                    <div class="space-y-3">
+                        @foreach ($student->statusLogs as $log)
+                            <div class="p-3.5 rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <div class="space-y-1">
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        @if ($log->from_status)
+                                            <span class="px-2 py-0.5 rounded text-[10px] font-bold border {{ $log->from_status->badgeClasses() }}">
+                                                {{ $log->from_status->label() }}
+                                            </span>
+                                            <span class="text-slate-400">&rarr;</span>
+                                        @endif
+                                        <span class="px-2 py-0.5 rounded text-[10px] font-bold border {{ $log->to_status->badgeClasses() }}">
+                                            {{ $log->to_status->label() }}
+                                        </span>
+                                    </div>
+                                    <p class="text-slate-700 dark:text-slate-200 font-medium">{{ $log->reason }}</p>
+                                </div>
+                                <div class="text-left sm:text-right text-[11px] text-slate-400 shrink-0">
+                                    <p class="font-mono">{{ $log->changed_at->format('M d, Y H:i') }}</p>
+                                    <p>{{ __('By :name', ['name' => $log->changedBy?->name ?? 'System']) }}</p>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @else
+                    <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 text-slate-400 italic text-center text-xs">
+                        {{ __('No manual status transitions recorded yet.') }}
+                    </div>
+                @endif
             </div>
         </div>
     @endif
@@ -1010,6 +1139,63 @@
                         <button type="button" wire:click="closeReissueModal" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">{{ __('Cancel') }}</button>
                         <button type="submit" class="px-4 py-1.5 rounded-xl text-xs font-bold text-white {{ $reissueAction === 'revoke' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-amber-600 hover:bg-amber-700' }}">
                             {{ $reissueAction === 'revoke' ? __('Confirm Revocation') : __('Confirm & Reissue') }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
+
+    <!-- MODAL 5: STUDENT STATUS TRANSITION (§5.3, T-7.10) -->
+    @if ($showStatusModal)
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+            <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-4">
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-900 dark:text-white">{{ __('Transition Student Status (§5.3)') }}</h3>
+                        <p class="text-[11px] font-mono text-slate-400">{{ $student->student_code }}</p>
+                    </div>
+                    <button type="button" wire:click="closeStatusModal" class="text-slate-400 hover:text-slate-600">&times;</button>
+                </div>
+
+                <form wire:submit.prevent="confirmStatusChange" class="space-y-4">
+                    <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs flex items-center justify-between">
+                        <span class="font-semibold text-slate-500">{{ __('Current Status') }}:</span>
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border {{ $student->resolvedStatus()->badgeClasses() }}">
+                            {{ $student->resolvedStatus()->label() }}
+                        </span>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-400 mb-1">{{ __('New Status') }} *</label>
+                        <select wire:model.live="targetStatus" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2">
+                            @foreach ($student->resolvedStatus()->allowedTransitions() as $option)
+                                <option value="{{ $option->value }}">{{ $option->label() }}</option>
+                            @endforeach
+                        </select>
+                        @error('targetStatus') <span class="text-rose-500 text-[10px]">{{ $message }}</span> @enderror
+                    </div>
+
+                    @if ($targetStatus === 'left')
+                        <div class="p-3.5 rounded-2xl bg-rose-50 text-rose-800 border border-rose-200 dark:bg-rose-950/60 dark:text-rose-200 text-xs">
+                            <strong>{{ __('Permanent Action:') }}</strong> {{ __('Marking the student as Left drops active enrollments, revokes active Free Cards, and permanently deactivates QR passes.') }}
+                        </div>
+                    @elseif ($targetStatus === 'suspended')
+                        <div class="p-3.5 rounded-2xl bg-amber-50 text-amber-900 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-200 text-xs">
+                            <strong>{{ __('Suspended Access:') }}</strong> {{ __('Portal login and QR attendance scans will be suspended until reactivated.') }}
+                        </div>
+                    @endif
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-400 mb-1">{{ __('Reason / Justification') }} *</label>
+                        <textarea wire:model.defer="statusReason" rows="3" placeholder="{{ __('Provide reason for audit trail...') }}" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2"></textarea>
+                        @error('statusReason') <span class="text-rose-500 text-[10px]">{{ $message }}</span> @enderror
+                    </div>
+
+                    <div class="flex items-center justify-end gap-2 pt-4 border-t border-slate-100 dark:border-slate-800 mt-4">
+                        <button type="button" wire:click="closeStatusModal" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">{{ __('Cancel') }}</button>
+                        <button type="submit" class="px-4 py-1.5 rounded-xl text-xs font-bold text-white {{ $targetStatus === 'left' ? 'bg-rose-600 hover:bg-rose-700' : ($targetStatus === 'suspended' ? 'bg-amber-600 hover:bg-amber-700' : 'bg-emerald-600 hover:bg-emerald-700') }}">
+                            {{ __('Confirm Transition') }}
                         </button>
                     </div>
                 </form>

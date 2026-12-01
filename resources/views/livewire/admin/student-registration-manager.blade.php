@@ -205,17 +205,17 @@
                         wire:model.live="statusFilter"
                         class="text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 py-2 px-3"
                     >
+                        <option value="all">{{ __('Status: All') }}</option>
                         <option value="registered">{{ __('Status: Registered') }}</option>
                         <option value="active">{{ __('Status: Active') }}</option>
                         <option value="suspended">{{ __('Status: Suspended') }}</option>
                         <option value="left">{{ __('Status: Left') }}</option>
-                        <option value="all">{{ __('Status: All') }}</option>
                     </select>
 
-                    @if ($search !== '' || $classFilter !== null || $statusFilter !== 'registered')
+                    @if ($search !== '' || $classFilter !== null || $statusFilter !== 'all')
                         <button
                             type="button"
-                            wire:click="$set('search', ''); $set('classFilter', null); $set('statusFilter', 'registered');"
+                            wire:click="$set('search', ''); $set('classFilter', null); $set('statusFilter', 'all');"
                             class="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                             title="{{ __('Reset filters') }}"
                         >
@@ -276,9 +276,17 @@
                                         </div>
                                     </td>
                                     <td class="py-3 px-4">
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
-                                            {{ $s->status instanceof \App\Enums\StudentStatus ? $s->status->label() : ucfirst((string)$s->status) }}
+                                        @php
+                                            $resolvedStatus = $s->resolvedStatus();
+                                        @endphp
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border {{ $resolvedStatus->badgeClasses() }}">
+                                            {{ $resolvedStatus->label() }}
                                         </span>
+                                        @if ($s->status_reason)
+                                            <div class="text-[10px] text-slate-400 truncate max-w-[140px] mt-0.5" title="{{ $s->status_reason }}">
+                                                {{ $s->status_reason }}
+                                            </div>
+                                        @endif
                                     </td>
                                     <td class="py-3 px-4 text-slate-400">
                                         <div>{{ $s->registered_at?->format('M d, Y') ?? $s->created_at?->format('M d, Y') }}</div>
@@ -335,6 +343,16 @@
                                                 </svg>
                                                 <span>{{ __('Free Card') }}</span>
                                             </a>
+                                            @if (! empty($s->resolvedStatus()->allowedTransitions()))
+                                                <button
+                                                    type="button"
+                                                    wire:click="openStatusModal({{ $s->id }})"
+                                                    class="px-2 py-1 rounded-lg text-xs font-semibold text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/50 transition-colors inline-flex items-center gap-1 border border-indigo-200 dark:border-indigo-800/60"
+                                                    title="{{ __('Change Student Status (§5.3, T-7.10)') }}"
+                                                >
+                                                    <span>{{ __('Status') }}</span>
+                                                </button>
+                                            @endif
                                             <button
                                                 type="button"
                                                 wire:click="viewStudent({{ $s->id }})"
@@ -1075,6 +1093,95 @@
                             class="px-5 py-2 rounded-xl text-xs font-bold text-white bg-purple-600 hover:bg-purple-700 shadow-sm transition-all"
                         >
                             {{ __('Provision & Activate Account') }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
+
+    <!-- Student Status Machine Transition Modal (§5.3, T-7.10) -->
+    @if ($showStatusModal && $statusTargetStudent)
+        <div class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="status-modal-title" role="dialog" aria-modal="true">
+            <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:p-0">
+                <div wire:click="closeStatusModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"></div>
+                <form wire:submit.prevent="confirmStatusChange" class="relative inline-block w-full max-w-md p-6 overflow-hidden text-left align-middle transition-all transform bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 space-y-4">
+                    <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                        <div>
+                            <h3 class="text-base font-bold text-slate-900 dark:text-white">
+                                {{ __('Transition Student Status (§5.3)') }}
+                            </h3>
+                            <p class="text-[11px] font-mono text-slate-400">
+                                {{ $statusTargetStudent->full_name }} ({{ $statusTargetStudent->student_code }})
+                            </p>
+                        </div>
+                        <button type="button" wire:click="closeStatusModal" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                            ✕
+                        </button>
+                    </div>
+
+                    <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs flex items-center justify-between">
+                        <span class="font-semibold text-slate-500">{{ __('Current Status') }}:</span>
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border {{ $statusTargetStudent->resolvedStatus()->badgeClasses() }}">
+                            {{ $statusTargetStudent->resolvedStatus()->label() }}
+                        </span>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                            {{ __('Target Status (§5.3)') }} <span class="text-rose-500">*</span>
+                        </label>
+                        <select wire:model.live="statusTarget" class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-3 py-2.5 focus:ring-brand-500">
+                            @foreach ($statusTargetStudent->resolvedStatus()->allowedTransitions() as $option)
+                                <option value="{{ $option->value }}">{{ $option->label() }}</option>
+                            @endforeach
+                        </select>
+                        @error('statusTarget')
+                            <p class="text-[11px] text-rose-500 mt-1">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    @if ($statusTarget === 'left')
+                        <div class="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-800 dark:text-rose-300 space-y-1">
+                            <p class="font-bold">{{ __('Permanent Terminal State Warning:') }}</p>
+                            <p>{{ __('Marking a student as Left closes all active class enrollments, revokes active Free Cards, and permanently deactivates their attendance QR pass and portal login.') }}</p>
+                        </div>
+                    @elseif ($statusTarget === 'suspended')
+                        <div class="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300 space-y-1">
+                            <p class="font-bold">{{ __('Suspension Notice:') }}</p>
+                            <p>{{ __('Portal logins and QR attendance scans will be temporarily blocked until an administrator reactivates the student.') }}</p>
+                        </div>
+                    @endif
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                            {{ __('Audit Reason / Justification') }} <span class="text-rose-500">*</span>
+                        </label>
+                        <textarea
+                            wire:model.defer="statusReason"
+                            rows="3"
+                            placeholder="{{ __('Enter detailed reason for audit log and parent/student notification...') }}"
+                            class="w-full text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-3 py-2 focus:ring-brand-500"
+                            required
+                        ></textarea>
+                        @error('statusReason')
+                            <p class="text-[11px] text-rose-500 mt-1">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+                        <button
+                            type="button"
+                            wire:click="closeStatusModal"
+                            class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
+                        >
+                            {{ __('Cancel') }}
+                        </button>
+                        <button
+                            type="submit"
+                            class="px-5 py-2 rounded-xl text-xs font-bold text-white shadow-sm transition-all {{ $statusTarget === 'left' ? 'bg-rose-600 hover:bg-rose-700' : ($statusTarget === 'suspended' ? 'bg-amber-600 hover:bg-amber-700' : 'bg-emerald-600 hover:bg-emerald-700') }}"
+                        >
+                            {{ __('Confirm Status Transition') }}
                         </button>
                     </div>
                 </form>

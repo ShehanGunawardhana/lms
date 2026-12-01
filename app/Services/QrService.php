@@ -208,6 +208,10 @@ class QrService
             return null;
         }
 
+        if ($token->student->isSuspended() || $token->student->hasLeft()) {
+            return null;
+        }
+
         $token->update(['last_scanned_at' => now()]);
 
         return $token->student;
@@ -243,6 +247,20 @@ class QrService
                 'token' => $token,
                 'message' => __('This card has been revoked: :reason', [
                     'reason' => $token->revocation_reason ?: __('Replaced or deactivated'),
+                ]),
+            ];
+        }
+
+        if ($token->student !== null && ($token->student->isSuspended() || $token->student->hasLeft())) {
+            $statusReason = $token->student->status_reason ?: $token->student->resolvedStatus()->label();
+
+            return [
+                'status' => 'revoked',
+                'student' => $token->student,
+                'token' => $token,
+                'message' => __('Student access is currently blocked (:status): :reason', [
+                    'status' => $token->student->resolvedStatus()->label(),
+                    'reason' => $statusReason,
                 ]),
             ];
         }

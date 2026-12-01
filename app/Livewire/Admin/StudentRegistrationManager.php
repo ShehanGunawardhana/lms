@@ -22,6 +22,7 @@ use App\Services\FileService;
 use App\Services\FreeCardService;
 use App\Services\QrService;
 use App\Services\StudentIdGeneratorService;
+use App\Services\StudentStatusService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -45,7 +46,7 @@ class StudentRegistrationManager extends Component
 
     public string $search = '';
 
-    public string $statusFilter = 'registered';
+    public string $statusFilter = 'all';
 
     public ?int $classFilter = null;
 
@@ -131,6 +132,15 @@ class StudentRegistrationManager extends Component
     public string $free_card_review_on = '';
 
     public string $free_card_expires_on = '';
+
+    // Student Status Machine Transition Modal (§5.3, T-7.10)
+    public bool $showStatusModal = false;
+
+    public ?int $statusStudentId = null;
+
+    public string $statusTarget = 'active';
+
+    public string $statusReason = '';
 
     public function mount(?int $application = null): void
     {
@@ -593,6 +603,74 @@ class StudentRegistrationManager extends Component
         $this->closeProvisionModal();
     }
 
+    public function openStatusModal(int $studentId, ?string $defaultTarget = null): void
+    {
+        $institutionId = current_institution_id() ?? 1;
+        $student = Student::where('institution_id', $institutionId)->findOrFail($studentId);
+
+        $this->authorize('changeStatus', $student);
+
+        $allowed = $student->resolvedStatus()->allowedTransitions();
+        if (empty($allowed)) {
+            session()->flash('error', __('Student :name is in a terminal status (:status) and cannot transition further.', [
+                'name' => $student->full_name,
+                'status' => $student->resolvedStatus()->label(),
+            ]));
+
+            return;
+        }
+
+        $this->statusStudentId = $student->id;
+        $this->statusTarget = $defaultTarget && in_array($defaultTarget, array_map(fn ($s) => $s->value, $allowed), true)
+            ? $defaultTarget
+            : $allowed[0]->value;
+        $this->statusReason = '';
+        $this->resetErrorBag();
+        $this->showStatusModal = true;
+    }
+
+    public function closeStatusModal(): void
+    {
+        $this->showStatusModal = false;
+        $this->statusStudentId = null;
+        $this->statusTarget = 'active';
+        $this->statusReason = '';
+        $this->resetErrorBag();
+    }
+
+    public function confirmStatusChange(StudentStatusService $statusService): void
+    {
+        if (! $this->statusStudentId) {
+            return;
+        }
+
+        $institutionId = current_institution_id() ?? 1;
+        $student = Student::where('institution_id', $institutionId)->findOrFail($this->statusStudentId);
+
+        $this->authorize('changeStatus', $student);
+
+        $this->validate([
+            'statusTarget' => ['required', 'string', 'in:active,suspended,left'],
+            'statusReason' => ['required', 'string', 'min:3', 'max:500'],
+        ]);
+
+        try {
+            $targetEnum = StudentStatus::from($this->statusTarget);
+            /** @var User $actor */
+            $actor = auth()->user();
+            $statusService->transition($student, $targetEnum, $this->statusReason, $actor);
+
+            session()->flash('success', __('Student :name transitioned to :status.', [
+                'name' => $student->full_name,
+                'status' => $targetEnum->label(),
+            ]));
+
+            $this->closeStatusModal();
+        } catch (\InvalidArgumentException $e) {
+            $this->addError('statusTarget', $e->getMessage());
+        }
+    }
+
     public function render(): View
     {
         $institutionId = current_institution_id() ?? 1;
@@ -651,7 +729,15 @@ class StudentRegistrationManager extends Component
         if ($this->viewingStudentId) {
             $viewingStudent = Student::where('institution_id', $institutionId)
                 ->where('id', $this->viewingStudentId)
-                ->with(['classes', 'guardians', 'emergencyContacts', 'photo', 'registeredBy', 'tokens.issuedBy', 'tokens.revokedBy', 'activeToken'])
+                ->with(['classes', 'guardians', 'emergencyContacts', 'photo', 'registeredBy', 'tokens.issuedBy', 'tokens.revokedBy', 'activeToken', 'statusLogs.changedBy'])
+                ->first();
+        }
+
+        // 5. Student targeted by status transition modal
+        $statusTargetStudent = null;
+        if ($this->statusStudentId) {
+            $statusTargetStudent = Student::where('institution_id', $institutionId)
+                ->where('id', $this->statusStudentId)
                 ->first();
         }
 
@@ -662,6 +748,7 @@ class StudentRegistrationManager extends Component
             'totalRegisteredStudents' => $totalRegisteredStudents,
             'classes' => $classes,
             'viewingStudent' => $viewingStudent,
+            'statusTargetStudent' => $statusTargetStudent,
         ]);
     }
 }

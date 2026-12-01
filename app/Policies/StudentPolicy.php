@@ -85,6 +85,22 @@ class StudentPolicy extends BasePolicy
     }
 
     /**
+     * Determine whether the user can transition the student's enrollment/lifecycle status (§5.3, T-7.10).
+     * Strictly restricted to Super Admins and Admins belonging to the same institution.
+     */
+    public function changeStatus(User $user, Student $student): bool
+    {
+        if (! $this->belongsToSameInstitution($user, $student)) {
+            return false;
+        }
+
+        return $user->hasAnyRole([
+            RoleName::SuperAdmin->value,
+            RoleName::Admin->value,
+        ]);
+    }
+
+    /**
      * Determine whether the user can create students.
      */
     public function create(User $user): bool

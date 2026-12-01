@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Livewire\Student;
 
 use App\Enums\RoleName;
+use App\Enums\StudentStatus;
 use App\Models\Guardian;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\FileService;
 use App\Services\QrService;
+use App\Services\StudentStatusService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\UploadedFile;
@@ -78,6 +80,13 @@ class StudentProfile extends Component
     public string $reissueReason = 'Reported lost card';
 
     public string $reissueAction = 'reissue';
+
+    // Status Transition Modal (§5.3, T-7.10)
+    public bool $showStatusModal = false;
+
+    public string $targetStatus = 'active';
+
+    public string $statusReason = '';
 
     public function mount(?Student $student = null): void
     {
@@ -405,6 +414,60 @@ class StudentProfile extends Component
         $this->closeReissueModal();
     }
 
+    public function openStatusModal(?string $defaultTarget = null): void
+    {
+        $this->authorize('changeStatus', $this->student);
+
+        $allowed = $this->student->resolvedStatus()->allowedTransitions();
+        if (empty($allowed)) {
+            session()->flash('error', __('Student is in a terminal status (:status) and cannot transition further.', [
+                'status' => $this->student->resolvedStatus()->label(),
+            ]));
+
+            return;
+        }
+
+        $this->targetStatus = $defaultTarget && in_array($defaultTarget, array_map(fn ($s) => $s->value, $allowed), true)
+            ? $defaultTarget
+            : $allowed[0]->value;
+        $this->statusReason = '';
+        $this->resetErrorBag();
+        $this->showStatusModal = true;
+    }
+
+    public function closeStatusModal(): void
+    {
+        $this->showStatusModal = false;
+        $this->statusReason = '';
+        $this->resetErrorBag();
+    }
+
+    public function confirmStatusChange(StudentStatusService $statusService): void
+    {
+        $this->authorize('changeStatus', $this->student);
+
+        $this->validate([
+            'targetStatus' => ['required', 'string', 'in:active,suspended,left'],
+            'statusReason' => ['required', 'string', 'min:3', 'max:500'],
+        ]);
+
+        try {
+            $targetEnum = StudentStatus::from($this->targetStatus);
+            /** @var User $actor */
+            $actor = auth()->user();
+            $statusService->transition($this->student, $targetEnum, $this->statusReason, $actor);
+
+            session()->flash('success', __('Student status transitioned to :status.', [
+                'status' => $targetEnum->label(),
+            ]));
+
+            $this->student->refresh();
+            $this->closeStatusModal();
+        } catch (\InvalidArgumentException $e) {
+            $this->addError('targetStatus', $e->getMessage());
+        }
+    }
+
     public function render(): View
     {
         // Eager load all relations required for the profile (§7.2)
@@ -422,6 +485,7 @@ class StudentProfile extends Component
             'activeToken',
             'freeCards.schoolClass',
             'freeCards.grantedBy',
+            'statusLogs.changedBy',
             'assignmentSubmissions.assignment.schoolClass',
             'quizAttempts.quiz.schoolClass',
             'activitySubmissions.activity',
@@ -441,6 +505,7 @@ class StudentProfile extends Component
         // Permissions flags
         $canEdit = $currentUser->can('updatePersonalInfo', $this->student);
         $canManageCard = $currentUser->can('manageCard', $this->student);
+        $canChangeStatus = $currentUser->can('changeStatus', $this->student);
         $canViewMedical = $currentUser->can('viewMedicalNotes', $this->student);
         $canPrintCard = $currentUser->can('printIdCard', $this->student);
         $isTeacher = $currentUser->hasRole(RoleName::Teacher->value);
@@ -451,6 +516,7 @@ class StudentProfile extends Component
             'averageQuizScore' => $averageQuizScore,
             'canEdit' => $canEdit,
             'canManageCard' => $canManageCard,
+            'canChangeStatus' => $canChangeStatus,
             'canViewMedical' => $canViewMedical,
             'canPrintCard' => $canPrintCard,
             'isTeacher' => $isTeacher,

@@ -41,6 +41,33 @@
                 </a>
             </div>
         </div>
+    @elseif ($student->isSuspended() || $student->hasLeft())
+        <!-- Suspended / Left Restricted Notice (§5.3) -->
+        <div class="rounded-3xl border {{ $student->hasLeft() ? 'border-rose-200 bg-rose-50/70 dark:border-rose-900 dark:bg-rose-950/30' : 'border-amber-200 bg-amber-50/70 dark:border-amber-900 dark:bg-amber-950/30' }} p-8 text-center space-y-4">
+            <div class="w-16 h-16 mx-auto rounded-2xl {{ $student->hasLeft() ? 'bg-rose-100 text-rose-600 dark:bg-rose-900/60 dark:text-rose-300' : 'bg-amber-100 text-amber-600 dark:bg-amber-900/60 dark:text-amber-300' }} flex items-center justify-center text-3xl font-black">
+                {{ $student->hasLeft() ? '🚫' : '⏸️' }}
+            </div>
+            <div class="max-w-lg mx-auto space-y-2">
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border {{ $student->resolvedStatus()->badgeClasses() }}">
+                    {{ $student->resolvedStatus()->label() }}
+                </span>
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white">
+                    {{ $student->hasLeft() ? __('Student Enrollment Closed') : __('Student Access Temporarily Suspended') }}
+                </h3>
+                <p class="text-xs text-slate-600 dark:text-slate-300">
+                    @if ($student->status_reason)
+                        <strong>{{ __('Reason:') }}</strong> {{ $student->status_reason }}
+                    @else
+                        {{ __('Please contact the institution administration office for assistance regarding your enrollment status.') }}
+                    @endif
+                </p>
+                @if ($student->status_changed_at)
+                    <p class="text-[11px] font-mono text-slate-400">
+                        {{ __('Updated on :date', ['date' => $student->status_changed_at->format('M d, Y H:i')]) }}
+                    </p>
+                @endif
+            </div>
+        </div>
     @else
         <!-- Student Digital Identity & Attendance Pass Card (§5.3, §7.2, §7.3) -->
         <div class="bg-gradient-to-r from-brand-900 via-brand-800 to-indigo-950 text-white rounded-3xl p-6 sm:p-7 shadow-xl relative overflow-hidden border border-brand-700/50">

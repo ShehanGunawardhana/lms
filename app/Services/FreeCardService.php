@@ -105,7 +105,11 @@ class FreeCardService
 
             // 3. Transition student from registered to active if applicable (§5.3 state machine: Registered -> Active)
             if ($student->status === StudentStatus::Registered) {
-                $student->update(['status' => StudentStatus::Active]);
+                app(StudentStatusService::class)->activate(
+                    $student,
+                    __('Institutional free card granted: :reason', ['reason' => $reason]),
+                    $grantedBy
+                );
             }
 
             return $card;

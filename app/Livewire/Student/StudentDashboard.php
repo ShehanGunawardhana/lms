@@ -75,8 +75,8 @@ class StudentDashboard extends Component
         if ($this->student !== null) {
             $this->hasStudentRecord = true;
 
-            // Auto-generate QR active token if none exists yet (§7.3)
-            if ($this->student->activeToken === null) {
+            // Only auto-generate QR active token if student is eligible (not suspended or left)
+            if ($this->student->activeToken === null && ! $this->student->isSuspended() && ! $this->student->hasLeft()) {
                 app(QrService::class)->generateToken($this->student, $user);
                 $this->student->load('activeToken');
             }
