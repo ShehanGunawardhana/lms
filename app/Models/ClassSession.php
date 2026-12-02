@@ -161,4 +161,14 @@ class ClassSession extends Model
     {
         return $this->hasMany(ScanLog::class, 'session_id');
     }
+
+    /**
+     * @return HasMany<LearningMaterial, $this>
+     */
+    public function learningMaterials(): HasMany
+    {
+        return $this->hasMany(LearningMaterial::class, 'session_id')
+            ->orderBy('sort')
+            ->orderBy('id');
+    }
 }

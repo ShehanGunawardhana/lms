@@ -36,6 +36,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read Collection<int, ClassSession> $sessions
  * @property-read Collection<int, Discount> $discounts
  * @property-read Collection<int, Payment> $payments
+ * @property-read Collection<int, LearningMaterial> $learningMaterials
  */
 class SchoolClass extends Model
 {
@@ -183,5 +184,16 @@ class SchoolClass extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class, 'class_id');
+    }
+
+    /**
+     * @return HasMany<LearningMaterial, $this>
+     */
+    public function learningMaterials(): HasMany
+    {
+        return $this->hasMany(LearningMaterial::class, 'class_id')
+            ->orderByDesc('month')
+            ->orderBy('sort')
+            ->orderBy('id');
     }
 }

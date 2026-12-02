@@ -53,6 +53,7 @@ use App\Livewire\Teacher\ActivityReviewManager;
 use App\Livewire\Teacher\AssignmentManager;
 use App\Livewire\Teacher\AssignmentReviewManager;
 use App\Livewire\Teacher\LecturerApplicationQueue;
+use App\Livewire\Teacher\MaterialManager;
 use App\Livewire\Teacher\PortfolioEditor;
 use App\Livewire\Teacher\QuestionBank;
 use App\Livewire\Teacher\QuizAnalytics;
@@ -245,6 +246,11 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/teacher/assignments/{assignment}/reviews', AssignmentReviewManager::class)
         ->middleware(['role:super_admin|admin|teacher', 'two_factor.enforce'])
         ->name('teacher.assignments.reviews');
+
+    // Lecture Materials Manager (§7.6, T-10.1)
+    Route::get('/teacher/materials', MaterialManager::class)
+        ->middleware(['role:super_admin|admin|teacher', 'two_factor.enforce'])
+        ->name('teacher.materials.index');
 
     // Question Bank with Tags & All Question Types (§9, T-6.1)
     Route::get('/teacher/question-bank', QuestionBank::class)
