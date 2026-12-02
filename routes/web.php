@@ -28,6 +28,7 @@ use App\Livewire\Attendance\AttendanceDashboard;
 use App\Livewire\Auth\AcceptInvitation;
 use App\Livewire\Auth\StudentActivation;
 use App\Livewire\Auth\TwoFactorSetup;
+use App\Livewire\Finance\DiscountManager;
 use App\Livewire\Finance\PaymentVerificationQueue;
 use App\Livewire\Finance\StudentFeePayments;
 use App\Livewire\Finance\UnpaidStudentsManager;
@@ -379,6 +380,11 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/finance/unpaid', UnpaidStudentsManager::class)
         ->middleware(['role:super_admin|admin|cashier', 'two_factor.enforce'])
         ->name('finance.unpaid');
+
+    // Fee Discounts Management — Sibling, Half-Fee, Merit & Custom (§7.5, T-9.6)
+    Route::get('/finance/discounts', DiscountManager::class)
+        ->middleware(['role:super_admin|admin|cashier', 'two_factor.enforce'])
+        ->name('finance.discounts');
 
     // Official Fee Receipt PDF Downloads (§7.5, T-9.4)
     Route::get('/finance/receipts/{receipt}/download', [ReceiptController::class, 'download'])

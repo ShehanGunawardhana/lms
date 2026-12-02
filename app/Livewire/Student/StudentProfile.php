@@ -486,6 +486,8 @@ class StudentProfile extends Component
             'activeToken',
             'freeCards.schoolClass',
             'freeCards.grantedBy',
+            'discounts.schoolClass',
+            'discounts.grantedBy',
             'statusLogs.changedBy',
             'attendanceRecords.session.schoolClass',
             'attendanceRecords.scannedBy',

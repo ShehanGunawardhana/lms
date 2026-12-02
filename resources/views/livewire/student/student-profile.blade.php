@@ -961,11 +961,41 @@
                     @endif
                 </div>
 
-                @hasanyrole('super_admin|admin')
-                    <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end">
-                        <a href="{{ route('admin.free-cards.index') }}?student={{ $student->id }}" class="text-xs font-bold text-brand-600 hover:text-brand-700 dark:text-brand-400 hover:underline inline-flex items-center gap-1">
-                            <span>{{ __('Manage / Grant Free Card') }}</span> &rarr;
+                @if ($student->discounts->isNotEmpty())
+                    <div class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                        <p class="text-[11px] font-bold uppercase text-slate-400 tracking-wider">{{ __('Fee Discounts & Concessions (§7.5)') }}</p>
+                        <div class="space-y-2">
+                            @foreach ($student->discounts as $disc)
+                                <div class="p-3 rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 text-xs flex flex-wrap items-center justify-between gap-2">
+                                    <div>
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold {{ $disc->category->badgeClass() }}">
+                                            {{ $disc->category->label() }}
+                                        </span>
+                                        <span class="font-bold text-slate-900 dark:text-white ml-1.5">
+                                            {{ $disc->type === \App\Enums\DiscountType::Percent ? number_format((float) $disc->value, 1).'%' : number_format((float) $disc->value, 2) }}
+                                        </span>
+                                        <span class="text-slate-500 dark:text-slate-400 ml-1">({{ $disc->schoolClass?->title ?? __('All Classes') }})</span>
+                                        <p class="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">{{ $disc->reason }}</p>
+                                    </div>
+                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full {{ $disc->is_active ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400' }}">
+                                        {{ $disc->is_active ? __('Active') : __('Inactive') }}
+                                    </span>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+
+                @hasanyrole('super_admin|admin|cashier')
+                    <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap justify-end gap-4">
+                        <a href="{{ route('finance.discounts') }}?student={{ $student->id }}" class="text-xs font-bold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 hover:underline inline-flex items-center gap-1">
+                            <span>{{ __('Grant / Manage Discounts') }}</span> &rarr;
                         </a>
+                        @hasanyrole('super_admin|admin')
+                            <a href="{{ route('admin.free-cards.index') }}?student={{ $student->id }}" class="text-xs font-bold text-brand-600 hover:text-brand-700 dark:text-brand-400 hover:underline inline-flex items-center gap-1">
+                                <span>{{ __('Manage / Grant Free Card') }}</span> &rarr;
+                            </a>
+                        @endhasanyrole
                     </div>
                 @endhasanyrole
             </div>
