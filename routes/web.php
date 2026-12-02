@@ -29,6 +29,7 @@ use App\Livewire\Auth\AcceptInvitation;
 use App\Livewire\Auth\StudentActivation;
 use App\Livewire\Auth\TwoFactorSetup;
 use App\Livewire\Finance\DiscountManager;
+use App\Livewire\Finance\MonthlyCollectionReport;
 use App\Livewire\Finance\PaymentVerificationQueue;
 use App\Livewire\Finance\StudentFeePayments;
 use App\Livewire\Finance\UnpaidStudentsManager;
@@ -385,6 +386,11 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/finance/discounts', DiscountManager::class)
         ->middleware(['role:super_admin|admin|cashier', 'two_factor.enforce'])
         ->name('finance.discounts');
+
+    // Monthly Collection & Unpaid Fee Report (§13, T-9.7)
+    Route::get('/finance/reports', MonthlyCollectionReport::class)
+        ->middleware(['role:super_admin|admin|cashier', 'two_factor.enforce'])
+        ->name('finance.reports');
 
     // Official Fee Receipt PDF Downloads (§7.5, T-9.4)
     Route::get('/finance/receipts/{receipt}/download', [ReceiptController::class, 'download'])
