@@ -30,6 +30,7 @@ use App\Livewire\Auth\StudentActivation;
 use App\Livewire\Auth\TwoFactorSetup;
 use App\Livewire\Finance\PaymentVerificationQueue;
 use App\Livewire\Finance\StudentFeePayments;
+use App\Livewire\Finance\UnpaidStudentsManager;
 use App\Livewire\Parent\ParentActivityFeed;
 use App\Livewire\Parent\ParentActivityShow;
 use App\Livewire\Parent\ParentChildProgressView;
@@ -373,6 +374,11 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/finance/payments', PaymentVerificationQueue::class)
         ->middleware(['role:super_admin|admin|cashier', 'two_factor.enforce'])
         ->name('finance.payments');
+
+    // Unpaid Students & Fee Reminders (§7.5, T-9.5)
+    Route::get('/finance/unpaid', UnpaidStudentsManager::class)
+        ->middleware(['role:super_admin|admin|cashier', 'two_factor.enforce'])
+        ->name('finance.unpaid');
 
     // Official Fee Receipt PDF Downloads (§7.5, T-9.4)
     Route::get('/finance/receipts/{receipt}/download', [ReceiptController::class, 'download'])

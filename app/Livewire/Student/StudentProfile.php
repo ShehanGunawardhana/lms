@@ -9,6 +9,7 @@ use App\Enums\StudentStatus;
 use App\Models\Guardian;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\FeeCalculationService;
 use App\Services\FileService;
 use App\Services\QrService;
 use App\Services\StudentStatusService;
@@ -488,6 +489,10 @@ class StudentProfile extends Component
             'statusLogs.changedBy',
             'attendanceRecords.session.schoolClass',
             'attendanceRecords.scannedBy',
+            'payments.schoolClass',
+            'payments.receipt',
+            'payments.slipFile',
+            'payments.reviewedBy',
             'assignmentSubmissions.assignment.schoolClass',
             'quizAttempts.quiz.schoolClass',
             'activitySubmissions.activity',
@@ -512,6 +517,9 @@ class StudentProfile extends Component
         $canPrintCard = $currentUser->can('printIdCard', $this->student);
         $isTeacher = $currentUser->hasRole(RoleName::Teacher->value);
 
+        $feeService = app(FeeCalculationService::class);
+        $currentMonthFeeSummary = $feeService->calculateStudentMonthlyFees($this->student, now());
+
         return view('livewire.student.student-profile', [
             'enrolledClassesCount' => $enrolledClassesCount,
             'assignmentSubmissionsCount' => $assignmentSubmissionsCount,
@@ -522,6 +530,7 @@ class StudentProfile extends Component
             'canViewMedical' => $canViewMedical,
             'canPrintCard' => $canPrintCard,
             'isTeacher' => $isTeacher,
+            'currentMonthFeeSummary' => $currentMonthFeeSummary,
         ]);
     }
 }

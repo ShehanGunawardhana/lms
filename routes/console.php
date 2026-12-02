@@ -19,3 +19,6 @@ Schedule::command('free-cards:check-reviews --days=7')->dailyAt('07:00');
 
 // Parent Absence Notifications for Unnotified Absences (§7.4, T-8.5)
 Schedule::command('attendance:send-absence-notifications')->dailyAt('19:30');
+
+// Monthly Fee Due Reminders (§7.5, T-9.5)
+Schedule::command('fees:send-reminders')->dailyAt('08:30');

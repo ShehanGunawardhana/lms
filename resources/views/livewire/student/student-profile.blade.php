@@ -896,6 +896,71 @@
                     </div>
                 @endif
 
+                <!-- Monthly Payment History & Receipts (§7.5, T-9.5) -->
+                <div class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <p class="text-[11px] font-bold uppercase text-slate-400 tracking-wider">
+                            {{ __('Payment History & Receipts (:month Net Due: :total)', [
+                                'month' => $currentMonthFeeSummary['month_label'],
+                                'total' => number_format((float) $currentMonthFeeSummary['net_total'], 2),
+                            ]) }}
+                        </p>
+                        @hasanyrole('super_admin|admin|cashier|student|parent')
+                            <a href="{{ route('student.fees', ['student' => $student->id]) }}" class="text-xs font-bold text-emerald-600 hover:text-emerald-500 inline-flex items-center gap-1">
+                                <span>{{ __('Upload Fee Slip') }}</span> &rarr;
+                            </a>
+                        @endhasanyrole
+                    </div>
+
+                    @if ($student->payments->isNotEmpty())
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs">
+                                <thead class="bg-slate-50 dark:bg-slate-800/60 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                                    <tr>
+                                        <th class="py-2 px-3">{{ __('Month') }}</th>
+                                        <th class="py-2 px-3">{{ __('Class') }}</th>
+                                        <th class="py-2 px-3">{{ __('Amount') }}</th>
+                                        <th class="py-2 px-3">{{ __('Status') }}</th>
+                                        <th class="py-2 px-3 text-right">{{ __('Receipt / Ref') }}</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 dark:divide-slate-800/60">
+                                    @foreach ($student->payments->sortByDesc('month')->sortByDesc('submitted_at') as $paymentItem)
+                                        <tr>
+                                            <td class="py-2.5 px-3 font-semibold text-slate-800 dark:text-slate-200">{{ $paymentItem->month->format('M Y') }}</td>
+                                            <td class="py-2.5 px-3 text-slate-600 dark:text-slate-300">{{ $paymentItem->schoolClass?->title ?? '—' }}</td>
+                                            <td class="py-2.5 px-3 font-mono font-bold text-slate-900 dark:text-white">{{ number_format((float) $paymentItem->amount, 2) }}</td>
+                                            <td class="py-2.5 px-3">
+                                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold {{ $paymentItem->status->badgeClass() }}">
+                                                    {{ $paymentItem->status->label() }}
+                                                </span>
+                                                @if ($paymentItem->isRejected() && ! empty($paymentItem->reject_reason))
+                                                    <p class="text-[10px] text-rose-500 mt-0.5 truncate max-w-[160px]" title="{{ $paymentItem->reject_reason }}">{{ $paymentItem->reject_reason }}</p>
+                                                @endif
+                                            </td>
+                                            <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                                                @if ($paymentItem->isApproved() && $paymentItem->receipt && auth()->user()?->can('download', $paymentItem->receipt))
+                                                    <a href="{{ route('finance.receipts.download', $paymentItem->receipt) }}" target="_blank" class="text-[11px] font-bold text-emerald-600 hover:underline">
+                                                        {{ $paymentItem->receipt->number }}
+                                                    </a>
+                                                @elseif (! empty($paymentItem->reference_no))
+                                                    <span class="font-mono text-[10px] text-slate-400">{{ $paymentItem->reference_no }}</span>
+                                                @else
+                                                    <span class="text-slate-400">—</span>
+                                                @endif
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @else
+                        <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 text-slate-400 italic text-center text-xs">
+                            {{ __('No fee payment slips recorded for this student yet.') }}
+                        </div>
+                    @endif
+                </div>
+
                 @hasanyrole('super_admin|admin')
                     <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end">
                         <a href="{{ route('admin.free-cards.index') }}?student={{ $student->id }}" class="text-xs font-bold text-brand-600 hover:text-brand-700 dark:text-brand-400 hover:underline inline-flex items-center gap-1">
