@@ -51,6 +51,7 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, AuthorizedPickup> $authorizedPickups
  * @property-read Collection<int, FreeCard> $freeCards
  * @property-read Collection<int, FreeCard> $activeFreeCards
+ * @property-read Collection<int, Discount> $discounts
  * @property-read Collection<int, StudentStatusLog> $statusLogs
  * @property-read string $full_name
  * @property-read int $age_years
@@ -259,6 +260,14 @@ class Student extends Model
     public function freeCards(): HasMany
     {
         return $this->hasMany(FreeCard::class)->latest('starts_on');
+    }
+
+    /**
+     * @return HasMany<Discount, $this>
+     */
+    public function discounts(): HasMany
+    {
+        return $this->hasMany(Discount::class)->latest('starts_on');
     }
 
     /**

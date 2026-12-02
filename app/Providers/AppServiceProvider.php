@@ -7,6 +7,7 @@ use App\Contracts\WhatsAppChannelInterface;
 use App\Models\Assignment;
 use App\Models\AssignmentSubmission;
 use App\Models\AttendanceRecord;
+use App\Models\Discount;
 use App\Models\Question;
 use App\Models\Quiz;
 use App\Models\QuizAttempt;
@@ -15,6 +16,7 @@ use App\Models\Student;
 use App\Policies\AssignmentPolicy;
 use App\Policies\AssignmentSubmissionPolicy;
 use App\Policies\AttendanceRecordPolicy;
+use App\Policies\DiscountPolicy;
 use App\Policies\QuestionPolicy;
 use App\Policies\QuizAttemptPolicy;
 use App\Policies\QuizPolicy;
@@ -66,6 +68,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Quiz::class, QuizPolicy::class);
         Gate::policy(QuizAttempt::class, QuizAttemptPolicy::class);
         Gate::policy(AttendanceRecord::class, AttendanceRecordPolicy::class);
+        Gate::policy(Discount::class, DiscountPolicy::class);
         Gate::policy(ScanLog::class, ScanLogPolicy::class);
 
         // Rate limiting for the attendance QR scan endpoint (§14, T-8.3)
