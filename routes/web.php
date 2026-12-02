@@ -27,6 +27,7 @@ use App\Livewire\Attendance\AttendanceDashboard;
 use App\Livewire\Auth\AcceptInvitation;
 use App\Livewire\Auth\StudentActivation;
 use App\Livewire\Auth\TwoFactorSetup;
+use App\Livewire\Finance\PaymentVerificationQueue;
 use App\Livewire\Finance\StudentFeePayments;
 use App\Livewire\Parent\ParentActivityFeed;
 use App\Livewire\Parent\ParentActivityShow;
@@ -363,9 +364,14 @@ Route::middleware(['auth'])->group(function () {
         ->middleware(['role:super_admin|admin|cashier|student|parent', 'two_factor.enforce'])
         ->name('student.fees');
 
-    Route::get('/cashier/dashboard', function () {
-        return view('dashboards.cashier');
-    })->middleware('role:cashier')->name('cashier.dashboard');
+    Route::get('/cashier/dashboard', PaymentVerificationQueue::class)
+        ->middleware(['role:super_admin|admin|cashier', 'two_factor.enforce'])
+        ->name('cashier.dashboard');
+
+    // Payment Slip Verification Queue (§7.5, T-9.3)
+    Route::get('/finance/payments', PaymentVerificationQueue::class)
+        ->middleware(['role:super_admin|admin|cashier', 'two_factor.enforce'])
+        ->name('finance.payments');
 
     Route::get('/printing/dashboard', function () {
         return view('dashboards.printing');
