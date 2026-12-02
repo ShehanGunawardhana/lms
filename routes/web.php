@@ -6,6 +6,7 @@ use App\Http\Controllers\ChunkUploadController;
 use App\Http\Controllers\FileDownloadController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\PhoneVerificationController;
+use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\StudentIdCardController;
 use App\Http\Responses\LoginResponse;
 use App\Livewire\Admin\AcademicRolloverManager;
@@ -372,6 +373,13 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/finance/payments', PaymentVerificationQueue::class)
         ->middleware(['role:super_admin|admin|cashier', 'two_factor.enforce'])
         ->name('finance.payments');
+
+    // Official Fee Receipt PDF Downloads (§7.5, T-9.4)
+    Route::get('/finance/receipts/{receipt}/download', [ReceiptController::class, 'download'])
+        ->name('finance.receipts.download');
+
+    Route::get('/finance/payments/{payment}/receipt', [ReceiptController::class, 'forPayment'])
+        ->name('finance.payments.receipt');
 
     Route::get('/printing/dashboard', function () {
         return view('dashboards.printing');

@@ -158,6 +158,7 @@ class PaymentSlipService
         }
 
         $latestPayment = Payment::withoutGlobalScope(InstitutionScope::class)
+            ->with('receipt')
             ->where('institution_id', $student->institution_id)
             ->where('student_id', $student->id)
             ->where('class_id', $schoolClass->id)

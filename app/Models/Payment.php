@@ -9,6 +9,7 @@ use App\Support\Traits\BelongsToInstitution;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
@@ -38,6 +39,7 @@ use Illuminate\Support\Carbon;
  * @property-read Student|null $student
  * @property-read SchoolClass|null $schoolClass
  * @property-read FileAsset|null $slipFile
+ * @property-read Receipt|null $receipt
  * @property-read User|null $submittedBy
  * @property-read User|null $reviewedBy
  */
@@ -113,6 +115,14 @@ class Payment extends Model
     public function slipFile(): BelongsTo
     {
         return $this->belongsTo(FileAsset::class, 'slip_file_id');
+    }
+
+    /**
+     * @return HasOne<Receipt, $this>
+     */
+    public function receipt(): HasOne
+    {
+        return $this->hasOne(Receipt::class, 'payment_id');
     }
 
     /**

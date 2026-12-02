@@ -21,6 +21,7 @@ class PaymentVerificationService
     public function __construct(
         private NotificationService $notificationService,
         private FeeCalculationService $feeCalculationService,
+        private ReceiptService $receiptService,
     ) {}
 
     /**
@@ -36,7 +37,7 @@ class PaymentVerificationService
         ?string $search = null,
     ): Builder {
         return Payment::withoutGlobalScope(InstitutionScope::class)
-            ->with(['student.guardians.user', 'schoolClass', 'slipFile', 'submittedBy', 'reviewedBy'])
+            ->with(['student.guardians.user', 'schoolClass', 'slipFile', 'receipt.pdfFile', 'submittedBy', 'reviewedBy'])
             ->where('institution_id', $institutionId)
             ->when($status !== null && $status !== '' && $status !== 'all', fn (Builder $q) => $q->where('status', $status))
             ->when($classId !== null, fn (Builder $q) => $q->where('class_id', $classId))
@@ -167,6 +168,8 @@ class PaymentVerificationService
             $studentLabel = $student !== null ? "{$student->full_name} ({$student->student_code})" : "Student #{$payment->student_id}";
             $classLabel = $schoolClass !== null ? $schoolClass->title : "Class #{$payment->class_id}";
 
+            $receipt = $this->receiptService->generateForPayment($payment);
+
             audit(
                 'payment.approved',
                 "Approved payment #{$payment->id} for {$studentLabel} - {$classLabel} ({$payment->month->format('F Y')})",
@@ -177,12 +180,16 @@ class PaymentVerificationService
                     'month' => $payment->month->toDateString(),
                     'amount' => (float) $payment->amount,
                     'reference_no' => $payment->reference_no,
+                    'receipt_number' => $receipt->number,
                     'review_note' => $cleanNote,
                 ],
                 $reviewer,
             );
 
-            return $payment->fresh(['student.guardians.user', 'student.user', 'schoolClass', 'slipFile', 'submittedBy', 'reviewedBy']) ?? $payment;
+            $fresh = $payment->fresh(['student.guardians.user', 'student.user', 'schoolClass', 'slipFile', 'submittedBy', 'reviewedBy']) ?? $payment;
+            $fresh->setRelation('receipt', $receipt);
+
+            return $fresh;
         });
 
         $this->dispatchDecisionNotifications($updated, approved: true);

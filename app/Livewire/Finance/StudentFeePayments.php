@@ -236,7 +236,7 @@ class StudentFeePayments extends Component
             }
 
             $paymentHistory = Payment::query()
-                ->with(['schoolClass', 'slipFile', 'reviewedBy'])
+                ->with(['schoolClass', 'slipFile', 'receipt.pdfFile', 'reviewedBy'])
                 ->where('institution_id', $student->institution_id)
                 ->where('student_id', $student->id)
                 ->orderByDesc('month')

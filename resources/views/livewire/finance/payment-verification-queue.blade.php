@@ -213,6 +213,15 @@
                                         {{ __('Inspect / Reject') }}
                                     </button>
                                 @else
+                                    @if ($payment->isApproved() && $payment->receipt)
+                                        <a
+                                            href="{{ route('finance.receipts.download', $payment->receipt) }}"
+                                            target="_blank"
+                                            class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 dark:text-emerald-300 dark:bg-emerald-950/60 dark:hover:bg-emerald-900 border border-emerald-200 dark:border-emerald-800 transition-colors"
+                                        >
+                                            {{ __('Receipt :num', ['num' => $payment->receipt->number]) }}
+                                        </a>
+                                    @endif
                                     <button
                                         type="button"
                                         wire:click="openReviewModal({{ $payment->id }})"

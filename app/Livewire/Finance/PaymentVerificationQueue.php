@@ -225,7 +225,7 @@ class PaymentVerificationQueue extends Component
 
         $reviewingPayment = $this->reviewingPaymentId !== null
             ? Payment::withoutGlobalScope(InstitutionScope::class)
-                ->with(['student.guardians.user', 'schoolClass', 'slipFile', 'submittedBy', 'reviewedBy'])
+                ->with(['student.guardians.user', 'schoolClass', 'slipFile', 'receipt.pdfFile', 'submittedBy', 'reviewedBy'])
                 ->where('institution_id', $institutionId)
                 ->find($this->reviewingPaymentId)
             : null;

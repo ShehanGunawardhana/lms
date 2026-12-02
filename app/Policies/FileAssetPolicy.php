@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Enums\RoleName;
 use App\Models\FileAsset;
 use App\Models\Payment;
+use App\Models\Receipt;
 use App\Models\User;
 
 class FileAssetPolicy extends BasePolicy
@@ -53,6 +54,21 @@ class FileAssetPolicy extends BasePolicy
             if ($payment !== null && $payment->student !== null) {
                 return (int) $payment->student->user_id === (int) $user->id
                     || $payment->student->isGuardian($user);
+            }
+        }
+
+        // 5. Official fee receipts may only be viewed by uploader, finance staff, or the student/guardian linked to the payment
+        if ($fileAsset->purpose === 'receipt') {
+            $receipt = Receipt::query()
+                ->with('payment.student')
+                ->where('institution_id', $fileAsset->institution_id)
+                ->where('pdf_file_id', $fileAsset->id)
+                ->first();
+
+            $student = $receipt?->payment?->student;
+            if ($student !== null) {
+                return (int) $student->user_id === (int) $user->id
+                    || $student->isGuardian($user);
             }
         }
 

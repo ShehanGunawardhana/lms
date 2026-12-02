@@ -180,7 +180,7 @@
                                 </p>
                             </div>
                         @elseif ($effectiveStatus === \App\Enums\PaymentStatus::Paid)
-                            <div class="p-6 text-center rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 space-y-2">
+                            <div class="p-6 text-center rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 space-y-3">
                                 <p class="text-sm font-bold text-emerald-900 dark:text-emerald-200">{{ __('Payment Verified & Approved') }}</p>
                                 <p class="text-xs text-emerald-700 dark:text-emerald-300">
                                     {{ __('Your payment slip for :month was approved on :date.', [
@@ -188,6 +188,13 @@
                                         'date' => $latestPayment?->reviewed_at?->format('M d, Y') ?? $latestPayment?->submitted_at?->format('M d, Y'),
                                     ]) }}
                                 </p>
+                                @if ($latestPayment && $latestPayment->receipt)
+                                    <div class="pt-1">
+                                        <a href="{{ route('finance.receipts.download', $latestPayment->receipt) }}" target="_blank" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 shadow-sm transition-colors">
+                                            <span>{{ __('Download Official Receipt (:num)', ['num' => $latestPayment->receipt->number]) }}</span>
+                                        </a>
+                                    </div>
+                                @endif
                             </div>
                         @elseif ($effectiveStatus === \App\Enums\PaymentStatus::Pending && $latestPayment)
                             <div class="p-6 text-center rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-2">
@@ -300,7 +307,12 @@
                                     @endif
                                 </td>
                                 <td class="py-3.5 px-4 text-slate-500 dark:text-slate-400">{{ $item->submitted_at?->format('Y-m-d H:i') ?? '—' }}</td>
-                                <td class="py-3.5 px-6 text-right space-x-2">
+                                <td class="py-3.5 px-6 text-right space-x-2 whitespace-nowrap">
+                                    @if ($item->isApproved() && $item->receipt)
+                                        <a href="{{ route('finance.receipts.download', $item->receipt) }}" target="_blank" class="text-xs font-bold text-emerald-600 hover:text-emerald-500">
+                                            {{ __('Receipt PDF') }} ({{ $item->receipt->number }})
+                                        </a>
+                                    @endif
                                     @if ($item->slipFile)
                                         <a href="{{ route('files.download', $item->slipFile->uuid) }}" target="_blank" class="text-xs font-bold text-brand-600 hover:text-brand-500">
                                             {{ __('View Slip') }}
