@@ -45,6 +45,7 @@ use App\Livewire\Public\PublicApplicationForm;
 use App\Livewire\Station\AttendanceStation;
 use App\Livewire\Student\AssignmentList;
 use App\Livewire\Student\AssignmentShow;
+use App\Livewire\Student\MaterialsLibrary;
 use App\Livewire\Student\QuizAttemptRunner;
 use App\Livewire\Student\StudentDashboard;
 use App\Livewire\Student\StudentProfile;
@@ -373,6 +374,11 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/student/fees/{student?}', StudentFeePayments::class)
         ->middleware(['role:super_admin|admin|cashier|student|parent', 'two_factor.enforce'])
         ->name('student.fees');
+
+    // Student Lecture Materials Library Grouped by Month & Session (§7.6, T-10.3)
+    Route::get('/student/materials/{student?}', MaterialsLibrary::class)
+        ->middleware(['role:super_admin|admin|student|parent', 'two_factor.enforce'])
+        ->name('student.materials.index');
 
     Route::get('/cashier/dashboard', PaymentVerificationQueue::class)
         ->middleware(['role:super_admin|admin|cashier', 'two_factor.enforce'])
