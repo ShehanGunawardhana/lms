@@ -52,6 +52,7 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, FreeCard> $freeCards
  * @property-read Collection<int, FreeCard> $activeFreeCards
  * @property-read Collection<int, Discount> $discounts
+ * @property-read Collection<int, Payment> $payments
  * @property-read Collection<int, StudentStatusLog> $statusLogs
  * @property-read string $full_name
  * @property-read int $age_years
@@ -268,6 +269,14 @@ class Student extends Model
     public function discounts(): HasMany
     {
         return $this->hasMany(Discount::class)->latest('starts_on');
+    }
+
+    /**
+     * @return HasMany<Payment, $this>
+     */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class)->latest('submitted_at');
     }
 
     /**

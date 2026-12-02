@@ -27,6 +27,7 @@ use App\Livewire\Attendance\AttendanceDashboard;
 use App\Livewire\Auth\AcceptInvitation;
 use App\Livewire\Auth\StudentActivation;
 use App\Livewire\Auth\TwoFactorSetup;
+use App\Livewire\Finance\StudentFeePayments;
 use App\Livewire\Parent\ParentActivityFeed;
 use App\Livewire\Parent\ParentActivityShow;
 use App\Livewire\Parent\ParentChildProgressView;
@@ -356,6 +357,11 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/student/dashboard', StudentDashboard::class)
         ->middleware(['role:student', 'two_factor.enforce'])
         ->name('student.dashboard');
+
+    // Monthly Fees & Payment Slip Upload (§7.5, T-9.2)
+    Route::get('/student/fees/{student?}', StudentFeePayments::class)
+        ->middleware(['role:super_admin|admin|cashier|student|parent', 'two_factor.enforce'])
+        ->name('student.fees');
 
     Route::get('/cashier/dashboard', function () {
         return view('dashboards.cashier');

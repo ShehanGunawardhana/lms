@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Enums\RoleName;
 use App\Models\FileAsset;
+use App\Models\Payment;
 use App\Models\User;
 
 class FileAssetPolicy extends BasePolicy
@@ -39,6 +40,20 @@ class FileAssetPolicy extends BasePolicy
             || $fileAsset->purpose === 'question_asset'
             || $fileAsset->purpose === 'quiz_asset') {
             return true;
+        }
+
+        // 4. Payment slips may only be viewed by uploader, finance staff, or the student/guardian linked to the payment
+        if ($fileAsset->purpose === 'payment_slip') {
+            $payment = Payment::query()
+                ->with('student')
+                ->where('institution_id', $fileAsset->institution_id)
+                ->where('slip_file_id', $fileAsset->id)
+                ->first();
+
+            if ($payment !== null && $payment->student !== null) {
+                return (int) $payment->student->user_id === (int) $user->id
+                    || $payment->student->isGuardian($user);
+            }
         }
 
         return false;

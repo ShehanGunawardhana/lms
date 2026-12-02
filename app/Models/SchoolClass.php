@@ -35,6 +35,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read Collection<int, ClassSchedule> $schedules
  * @property-read Collection<int, ClassSession> $sessions
  * @property-read Collection<int, Discount> $discounts
+ * @property-read Collection<int, Payment> $payments
  */
 class SchoolClass extends Model
 {
@@ -174,5 +175,13 @@ class SchoolClass extends Model
     public function discounts(): HasMany
     {
         return $this->hasMany(Discount::class, 'class_id');
+    }
+
+    /**
+     * @return HasMany<Payment, $this>
+     */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class, 'class_id');
     }
 }

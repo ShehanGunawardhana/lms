@@ -15,6 +15,7 @@ use App\Models\Institution;
 use App\Models\SchoolClass;
 use App\Models\Setting;
 use App\Models\Student;
+use App\Support\Scopes\InstitutionScope;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -235,7 +236,7 @@ class FeeCalculationService
         $firstDay = $monthStart->copy()->startOfMonth()->toDateString();
         $lastDay = $monthStart->copy()->endOfMonth()->toDateString();
 
-        $cards = FreeCard::query()
+        $cards = FreeCard::withoutGlobalScope(InstitutionScope::class)
             ->where('institution_id', $student->institution_id)
             ->where('student_id', $student->id)
             ->whereIn('status', [FreeCardStatus::Active->value, FreeCardStatus::UnderReview->value])
@@ -281,7 +282,7 @@ class FeeCalculationService
         $tz = $this->resolveInstitutionTimezone((int) $student->institution_id);
         $monthStart = $this->normalizeMonth($month, $tz);
 
-        return Discount::query()
+        return Discount::withoutGlobalScope(InstitutionScope::class)
             ->where('institution_id', $student->institution_id)
             ->where('student_id', $student->id)
             ->activeForMonth($monthStart)
