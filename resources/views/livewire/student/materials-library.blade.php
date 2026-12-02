@@ -275,23 +275,33 @@
                                                 <div class="shrink-0 flex flex-wrap items-center gap-2">
                                                     @if ($eval['allowed'])
                                                         @if ($material->isFile() && $material->file)
-                                                            @if ($eval['can_download'])
-                                                                <a
-                                                                    href="{{ $material->file->getDownloadUrl() }}"
-                                                                    target="_blank"
-                                                                    rel="noopener noreferrer"
-                                                                    class="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-700 transition"
+                                                            @if ($material->file->isVideo() || $material->file->isAudio())
+                                                                <button
+                                                                    type="button"
+                                                                    wire:click="openMediaPlayer({{ $material->id }})"
+                                                                    class="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition"
                                                                 >
-                                                                    <span>{{ __('Download File') }}</span>
-                                                                </a>
+                                                                    <span>{{ $material->file->isVideo() ? __('Watch Video') : __('Play Audio') }}</span>
+                                                                </button>
                                                             @else
                                                                 <a
-                                                                    href="{{ $material->file->getInlineUrl() }}"
+                                                                    href="{{ $material->getStreamUrl(60, $activeStudent->id) }}"
                                                                     target="_blank"
                                                                     rel="noopener noreferrer"
                                                                     class="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-2 text-xs font-semibold text-brand-700 hover:bg-brand-100 transition"
                                                                 >
                                                                     <span>{{ __('View / Stream') }}</span>
+                                                                </a>
+                                                            @endif
+
+                                                            @if ($eval['can_download'])
+                                                                <a
+                                                                    href="{{ $material->getDownloadUrl(60, $activeStudent->id) }}"
+                                                                    target="_blank"
+                                                                    rel="noopener noreferrer"
+                                                                    class="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-700 transition"
+                                                                >
+                                                                    <span>{{ __('Download File') }}</span>
                                                                 </a>
                                                             @endif
                                                         @elseif ($material->isLink() && $material->url)
@@ -371,6 +381,65 @@
                         type="button"
                         wire:click="closeNoteModal"
                         class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                        {{ __('Close') }}
+                    </button>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- Video / Audio Streaming Player Modal (§10 Range Streaming) --}}
+    @if ($showPlayerModal)
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/75 p-4">
+            <div class="w-full max-w-3xl rounded-2xl bg-slate-950 text-white shadow-2xl border border-slate-800 overflow-hidden">
+                <div class="flex items-center justify-between border-b border-slate-800 px-6 py-4">
+                    <div>
+                        <h3 class="text-lg font-bold text-white">{{ $playingTitle }}</h3>
+                        <p class="text-xs text-slate-400">{{ $playingClassTitle }} &middot; {{ $playingMonthLabel }}</p>
+                    </div>
+                    <button
+                        type="button"
+                        wire:click="closeMediaPlayer"
+                        class="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+                    >
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="p-4 sm:p-6 bg-black flex items-center justify-center">
+                    @if ($playingIsVideo)
+                        <video
+                            controls
+                            preload="metadata"
+                            @if (! $playingCanDownload) controlsList="nodownload" oncontextmenu="return false;" @endif
+                            class="w-full max-h-[65vh] rounded-xl bg-black"
+                        >
+                            <source src="{{ $playingStreamUrl }}" type="{{ $playingMime }}" />
+                            {{ __('Your browser does not support embedded video streaming.') }}
+                        </video>
+                    @else
+                        <audio
+                            controls
+                            preload="metadata"
+                            @if (! $playingCanDownload) controlsList="nodownload" @endif
+                            class="w-full"
+                        >
+                            <source src="{{ $playingStreamUrl }}" type="{{ $playingMime }}" />
+                        </audio>
+                    @endif
+                </div>
+
+                <div class="border-t border-slate-800 px-6 py-3 flex items-center justify-between text-xs text-slate-400">
+                    <span>
+                        {{ $playingCanDownload ? __('Download & streaming enabled') : __('Stream-only protected media (direct downloads disabled)') }}
+                    </span>
+                    <button
+                        type="button"
+                        wire:click="closeMediaPlayer"
+                        class="rounded-xl bg-slate-800 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-700"
                     >
                         {{ __('Close') }}
                     </button>

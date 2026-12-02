@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\URL;
 
 /**
  * @property int $id
@@ -155,5 +156,39 @@ class LearningMaterial extends Model
     public function isNote(): bool
     {
         return $this->kind === MaterialKind::Note;
+    }
+
+    /**
+     * Generate an expiring signed URL to download this material's attached file.
+     */
+    public function getDownloadUrl(int $expirationMinutes = 60, ?int $studentId = null): string
+    {
+        $params = ['material' => $this->id];
+        if ($studentId !== null) {
+            $params['student'] = $studentId;
+        }
+
+        return URL::temporarySignedRoute(
+            'materials.download',
+            now()->addMinutes(max(1, $expirationMinutes)),
+            $params
+        );
+    }
+
+    /**
+     * Generate an expiring signed URL to stream this material inline (supporting HTTP Range requests).
+     */
+    public function getStreamUrl(int $expirationMinutes = 60, ?int $studentId = null): string
+    {
+        $params = ['material' => $this->id];
+        if ($studentId !== null) {
+            $params['student'] = $studentId;
+        }
+
+        return URL::temporarySignedRoute(
+            'materials.stream',
+            now()->addMinutes(max(1, $expirationMinutes)),
+            $params
+        );
     }
 }

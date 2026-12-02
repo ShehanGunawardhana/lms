@@ -55,6 +55,24 @@ class MaterialsLibrary extends Component
 
     public string $readingContent = '';
 
+    public bool $showPlayerModal = false;
+
+    public ?int $playingMaterialId = null;
+
+    public string $playingTitle = '';
+
+    public string $playingClassTitle = '';
+
+    public string $playingMonthLabel = '';
+
+    public string $playingStreamUrl = '';
+
+    public string $playingMime = 'video/mp4';
+
+    public bool $playingIsVideo = true;
+
+    public bool $playingCanDownload = false;
+
     public function mount(?int $student = null): void
     {
         $actor = $this->resolveActor();
@@ -99,6 +117,7 @@ class MaterialsLibrary extends Component
 
         $this->classFilter = 'all';
         $this->closeNoteModal();
+        $this->closeMediaPlayer();
     }
 
     public function resetFilters(): void
@@ -144,6 +163,53 @@ class MaterialsLibrary extends Component
         $this->readingClassTitle = '';
         $this->readingMonthLabel = '';
         $this->readingContent = '';
+    }
+
+    public function openMediaPlayer(int $materialId, MaterialAccessService $accessService): void
+    {
+        $student = $this->activeStudent();
+        abort_if($student === null, 403);
+
+        $material = LearningMaterial::withoutGlobalScope(InstitutionScope::class)
+            ->with(['schoolClass', 'file'])
+            ->where('institution_id', $this->resolveInstitutionId($student))
+            ->find($materialId);
+
+        abort_if($material === null, 404);
+
+        $eval = $accessService->evaluateAccess($student, $material);
+        abort_unless($eval['allowed'], 403, __('Unlock this month to stream this lecture media.'));
+
+        if (! $material->isFile() || $material->file === null) {
+            return;
+        }
+
+        if (! $material->file->isVideo() && ! $material->file->isAudio()) {
+            return;
+        }
+
+        $this->playingMaterialId = $material->id;
+        $this->playingTitle = $material->title;
+        $this->playingClassTitle = $material->schoolClass !== null ? $material->schoolClass->title : '';
+        $this->playingMonthLabel = $material->month->format('F Y');
+        $this->playingStreamUrl = $material->getStreamUrl(60, $student->id);
+        $this->playingMime = $material->file->mime_verified ?: ($material->file->isVideo() ? 'video/mp4' : 'audio/mpeg');
+        $this->playingIsVideo = $material->file->isVideo();
+        $this->playingCanDownload = $eval['can_download'];
+        $this->showPlayerModal = true;
+    }
+
+    public function closeMediaPlayer(): void
+    {
+        $this->showPlayerModal = false;
+        $this->playingMaterialId = null;
+        $this->playingTitle = '';
+        $this->playingClassTitle = '';
+        $this->playingMonthLabel = '';
+        $this->playingStreamUrl = '';
+        $this->playingMime = 'video/mp4';
+        $this->playingIsVideo = true;
+        $this->playingCanDownload = false;
     }
 
     /**

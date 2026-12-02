@@ -4,9 +4,12 @@ namespace App\Policies;
 
 use App\Enums\RoleName;
 use App\Models\FileAsset;
+use App\Models\LearningMaterial;
 use App\Models\Payment;
 use App\Models\Receipt;
 use App\Models\User;
+use App\Services\MaterialAccessService;
+use App\Support\Scopes\InstitutionScope;
 
 class FileAssetPolicy extends BasePolicy
 {
@@ -17,6 +20,25 @@ class FileAssetPolicy extends BasePolicy
     {
         if (! $this->belongsToSameInstitution($user, $fileAsset)) {
             return false;
+        }
+
+        // 0. Lecture materials must strictly satisfy MaterialAccessService enrollment/fee/class-teacher rules
+        if ($fileAsset->purpose === 'material') {
+            $material = LearningMaterial::withoutGlobalScope(InstitutionScope::class)
+                ->with('schoolClass')
+                ->where('institution_id', $fileAsset->institution_id)
+                ->where('file_id', $fileAsset->id)
+                ->first();
+
+            if ($material !== null) {
+                return app(MaterialAccessService::class)->canUserAccess($user, $material);
+            }
+
+            if ($fileAsset->uploaded_by && (int) $user->id === (int) $fileAsset->uploaded_by) {
+                return true;
+            }
+
+            return $user->hasAnyRole([RoleName::SuperAdmin->value, RoleName::Admin->value]);
         }
 
         // 1. The original uploader can always download their file
@@ -34,9 +56,8 @@ class FileAssetPolicy extends BasePolicy
             return true;
         }
 
-        // 3. Learning materials, question/quiz media & profile photos in the same institution
+        // 3. Question/quiz media, activity submissions & profile photos in the same institution
         if ($fileAsset->purpose === 'profile_photo'
-            || $fileAsset->purpose === 'material'
             || $fileAsset->purpose === 'activity_submission'
             || $fileAsset->purpose === 'question_asset'
             || $fileAsset->purpose === 'quiz_asset') {

@@ -5,6 +5,7 @@ use App\Http\Controllers\AttendanceScanController;
 use App\Http\Controllers\ChunkUploadController;
 use App\Http\Controllers\FileDownloadController;
 use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\MaterialFileController;
 use App\Http\Controllers\PhoneVerificationController;
 use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\StudentIdCardController;
@@ -449,6 +450,15 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/files/download/{uuid}', [FileDownloadController::class, 'download'])
         ->name('files.download')
         ->middleware('signed');
+
+    // Lecture Material Signed Download & HTTP Byte-Range Video/Media Streaming (§7.6, §10, T-10.4)
+    Route::get('/materials/{material}/download', [MaterialFileController::class, 'download'])
+        ->name('materials.download')
+        ->middleware(['signed', 'two_factor.enforce']);
+
+    Route::get('/materials/{material}/stream', [MaterialFileController::class, 'stream'])
+        ->name('materials.stream')
+        ->middleware(['signed', 'two_factor.enforce']);
 
     // Admin Tools
     Route::get('/admin/audit', AuditLogViewer::class)
