@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\URL;
  * @property string|null $description
  * @property MaterialKind $kind
  * @property int|null $file_id
+ * @property int|null $quiz_id
  * @property string|null $url
  * @property string|null $content
  * @property MaterialVisibility $visibility
@@ -42,6 +43,7 @@ use Illuminate\Support\Facades\URL;
  * @property-read ClassSession|null $session
  * @property-read Model|null $materialable
  * @property-read FileAsset|null $file
+ * @property-read Quiz|null $quiz
  * @property-read User|null $createdBy
  */
 class LearningMaterial extends Model
@@ -60,6 +62,7 @@ class LearningMaterial extends Model
         'description',
         'kind',
         'file_id',
+        'quiz_id',
         'url',
         'content',
         'visibility',
@@ -126,6 +129,14 @@ class LearningMaterial extends Model
     }
 
     /**
+     * @return BelongsTo<Quiz, $this>
+     */
+    public function quiz(): BelongsTo
+    {
+        return $this->belongsTo(Quiz::class, 'quiz_id');
+    }
+
+    /**
      * @return BelongsTo<User, $this>
      */
     public function createdBy(): BelongsTo
@@ -156,6 +167,26 @@ class LearningMaterial extends Model
     public function isNote(): bool
     {
         return $this->kind === MaterialKind::Note;
+    }
+
+    public function isPaper(): bool
+    {
+        return $this->kind === MaterialKind::Paper;
+    }
+
+    /**
+     * Generate a direct URL to open/attempt the linked online paper, carrying material context.
+     */
+    public function getPaperUrl(): ?string
+    {
+        if (! $this->isPaper() || $this->quiz_id === null) {
+            return null;
+        }
+
+        return route('student.quizzes.show', [
+            'quiz' => $this->quiz_id,
+            'material' => $this->id,
+        ]);
     }
 
     /**

@@ -6,9 +6,12 @@ namespace App\Livewire\Teacher;
 
 use App\Enums\MaterialKind;
 use App\Enums\MaterialVisibility;
+use App\Enums\QuizMode;
+use App\Enums\QuizStatus;
 use App\Enums\RoleName;
 use App\Models\ClassSession;
 use App\Models\LearningMaterial;
+use App\Models\Quiz;
 use App\Models\SchoolClass;
 use App\Models\User;
 use App\Services\FeeCalculationService;
@@ -77,6 +80,8 @@ class MaterialManager extends Component
 
     public ?string $existingFileName = null;
 
+    public ?int $formQuizId = null;
+
     public string $formUrl = '';
 
     public string $formContent = '';
@@ -139,6 +144,7 @@ class MaterialManager extends Component
     public function updatedFormClassId(): void
     {
         $this->formSessionId = null;
+        $this->formQuizId = null;
     }
 
     public function updatedFormSessionId(mixed $value): void
@@ -201,6 +207,7 @@ class MaterialManager extends Component
         $this->formDescription = $material->description ?? '';
         $this->formKind = $material->kind->value;
         $this->existingFileName = $material->file !== null ? $material->file->original_name : null;
+        $this->formQuizId = $material->quiz_id;
         $this->formUrl = $material->url ?? '';
         $this->formContent = $material->content ?? '';
         $this->formVisibility = $material->visibility->value;
@@ -233,6 +240,7 @@ class MaterialManager extends Component
             'formSort' => ['integer', 'min:0', 'max:9999'],
             'formUrl' => [$this->formKind === MaterialKind::Link->value ? 'required' : 'nullable', 'url', 'max:1000'],
             'formContent' => [$this->formKind === MaterialKind::Note->value ? 'required' : 'nullable', 'string', 'max:50000'],
+            'formQuizId' => [$this->formKind === MaterialKind::Paper->value ? 'required' : 'nullable', 'integer'],
             'formFile' => [
                 $this->formKind === MaterialKind::File->value && $this->editingMaterialId === null ? 'required' : 'nullable',
                 'file',
@@ -264,6 +272,7 @@ class MaterialManager extends Component
             'title' => $this->formTitle,
             'description' => $this->formDescription,
             'kind' => $this->formKind,
+            'quiz_id' => $this->formQuizId,
             'url' => $this->formUrl,
             'content' => $this->formContent,
             'visibility' => $this->formVisibility,
@@ -385,6 +394,34 @@ class MaterialManager extends Component
     }
 
     /**
+     * @return Collection<int, Quiz>
+     */
+    #[Computed]
+    public function availableQuizzes(): Collection
+    {
+        if ($this->formClassId === null) {
+            return new Collection;
+        }
+
+        $institutionId = $this->resolveInstitutionId();
+        $classId = $this->formClassId;
+
+        /** @var Collection<int, Quiz> $quizzes */
+        $quizzes = Quiz::withoutGlobalScope(InstitutionScope::class)
+            ->where('institution_id', $institutionId)
+            ->where('status', '!=', QuizStatus::Archived->value)
+            ->where(function (Builder $q) use ($classId): void {
+                $q->where('class_id', $classId)
+                    ->orWhereNull('class_id');
+            })
+            ->orderByRaw('CASE WHEN mode = ? THEN 0 ELSE 1 END', [QuizMode::Paper->value])
+            ->orderBy('title')
+            ->get();
+
+        return $quizzes;
+    }
+
+    /**
      * @return array{total: int, paid_only: int, preview: int, printable: int}
      */
     #[Computed]
@@ -413,7 +450,7 @@ class MaterialManager extends Component
     public function render(): View
     {
         $query = $this->scopedMaterialQuery()
-            ->with(['schoolClass', 'session', 'file', 'createdBy'])
+            ->with(['schoolClass', 'session', 'file', 'quiz', 'createdBy'])
             ->orderByDesc('month')
             ->orderBy('sort')
             ->orderByDesc('id');
@@ -524,6 +561,7 @@ class MaterialManager extends Component
         $this->formKind = MaterialKind::File->value;
         $this->formFile = null;
         $this->existingFileName = null;
+        $this->formQuizId = null;
         $this->formUrl = '';
         $this->formContent = '';
         $this->formVisibility = MaterialVisibility::PaidOnly->value;

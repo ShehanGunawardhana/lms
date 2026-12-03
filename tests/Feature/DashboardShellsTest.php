@@ -87,8 +87,8 @@ class DashboardShellsTest extends TestCase
         $response = $this->actingAs($student)->get(route('student.dashboard'));
 
         $response->assertOk();
-        $response->assertSee('Student Portal');
-        $response->assertSee('Scan at Kiosk');
+        $response->assertSee('Student Portal Dashboard');
+        $response->assertSee('No Enrolled Student Profile Linked');
     }
 
     public function test_cashier_can_access_cashier_dashboard(): void
@@ -132,8 +132,8 @@ class DashboardShellsTest extends TestCase
         $response = $this->actingAs($marshal)->get(route('attendance.dashboard'));
 
         $response->assertOk();
-        $response->assertSee('Attendance Marshal Workspace');
-        $response->assertSee('Gate & Turnstile Live Scan Feed');
+        $response->assertSee('Attendance &amp; Scan Security Logs', false);
+        $response->assertSee('Launch Live Scanner Kiosk');
     }
 
     public function test_unauthorized_roles_are_forbidden_from_other_dashboards(): void

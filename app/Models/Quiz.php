@@ -52,6 +52,7 @@ use Illuminate\Support\Carbon;
  * @property-read Activity|null $activity
  * @property-read Collection<int, QuizQuestion> $quizQuestions
  * @property-read Collection<int, Question> $questions
+ * @property-read Collection<int, LearningMaterial> $learningMaterials
  */
 class Quiz extends Model
 {
@@ -162,6 +163,14 @@ class Quiz extends Model
     public function attempts(): HasMany
     {
         return $this->hasMany(QuizAttempt::class, 'quiz_id')->latest('id');
+    }
+
+    /**
+     * @return HasMany<LearningMaterial, $this>
+     */
+    public function learningMaterials(): HasMany
+    {
+        return $this->hasMany(LearningMaterial::class, 'quiz_id');
     }
 
     public function getAttemptsCountForUser(int $userId, ?int $studentId = null): int

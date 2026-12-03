@@ -67,6 +67,7 @@
             "@php artisan test"
         ],
         "qa": [
+            "Composer\\Config::disableProcessTimeout",
             "@php vendor/bin/pest",
             "@php vendor/bin/pint --test",
             "@php vendor/bin/phpstan analyse"

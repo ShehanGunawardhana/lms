@@ -9,6 +9,7 @@ use App\Enums\MaterialVisibility;
 use App\Enums\RoleName;
 use App\Models\ClassSession;
 use App\Models\LearningMaterial;
+use App\Models\Quiz;
 use App\Models\SchoolClass;
 use App\Models\User;
 use App\Support\Scopes\InstitutionScope;
@@ -32,6 +33,7 @@ class LearningMaterialService
      *     title: string,
      *     description?: string|null,
      *     kind: string|MaterialKind,
+     *     quiz_id?: int|null,
      *     url?: string|null,
      *     content?: string|null,
      *     visibility?: string|MaterialVisibility,
@@ -86,6 +88,10 @@ class LearningMaterialService
             throw new InvalidArgumentException(__('Lecture note content is required when material kind is Note.'));
         }
 
+        $quiz = $kind === MaterialKind::Paper
+            ? $this->resolveQuizForClass($schoolClass, isset($data['quiz_id']) && $data['quiz_id'] ? (int) $data['quiz_id'] : null)
+            : null;
+
         $isPrintable = (bool) ($data['is_printable'] ?? false);
         $isDownloadable = (bool) ($data['is_downloadable'] ?? true);
 
@@ -119,6 +125,7 @@ class LearningMaterialService
                 $data,
                 $kind,
                 $file,
+                $quiz,
                 $url,
                 $content,
                 $visibility,
@@ -153,6 +160,7 @@ class LearningMaterialService
                         : null,
                     'kind' => $kind,
                     'file_id' => $fileId,
+                    'quiz_id' => $quiz?->id,
                     'url' => $kind === MaterialKind::Link ? $url : null,
                     'content' => $kind === MaterialKind::Note ? $content : null,
                     'visibility' => $visibility,
@@ -171,6 +179,7 @@ class LearningMaterialService
                         'class_id' => $schoolClass->id,
                         'session_id' => $session?->id,
                         'kind' => $kind->value,
+                        'quiz_id' => $quiz?->id,
                         'visibility' => $visibility->value,
                         'is_printable' => $isPrintable,
                         'is_downloadable' => $isDownloadable,
@@ -187,7 +196,7 @@ class LearningMaterialService
             }
         }
 
-        return $material->fresh(['schoolClass', 'session', 'file', 'createdBy']) ?? $material;
+        return $material->fresh(['schoolClass', 'session', 'file', 'quiz', 'createdBy']) ?? $material;
     }
 
     /**
@@ -199,6 +208,7 @@ class LearningMaterialService
      *     title?: string,
      *     description?: string|null,
      *     kind?: string|MaterialKind,
+     *     quiz_id?: int|null,
      *     url?: string|null,
      *     content?: string|null,
      *     visibility?: string|MaterialVisibility,
@@ -272,6 +282,13 @@ class LearningMaterialService
             throw new InvalidArgumentException(__('Lecture note content is required when material kind is Note.'));
         }
 
+        $quizIdInput = array_key_exists('quiz_id', $data)
+            ? ($data['quiz_id'] ? (int) $data['quiz_id'] : null)
+            : $material->quiz_id;
+        $quiz = $kind === MaterialKind::Paper
+            ? $this->resolveQuizForClass($schoolClass, $quizIdInput)
+            : null;
+
         $previousInstitution = $this->institutionContext->get();
         if ($previousInstitution === null || (int) $previousInstitution->id !== $institutionId) {
             if ($schoolClass->institution !== null) {
@@ -288,6 +305,7 @@ class LearningMaterialService
                 $data,
                 $kind,
                 $newFile,
+                $quiz,
                 $url,
                 $content,
                 $visibility,
@@ -318,9 +336,10 @@ class LearningMaterialService
                         : $material->description,
                     'kind' => $kind,
                     'file_id' => $fileId,
+                    'quiz_id' => $quiz?->id,
                     'url' => $kind === MaterialKind::Link ? $url : null,
                     'content' => $kind === MaterialKind::Note ? $content : null,
-                    'visibility' => $visibility,
+                    'visibility' => array_key_exists('visibility', $data) ? $visibility : $material->visibility,
                     'is_printable' => array_key_exists('is_printable', $data) ? (bool) $data['is_printable'] : $material->is_printable,
                     'is_downloadable' => array_key_exists('is_downloadable', $data) ? (bool) $data['is_downloadable'] : $material->is_downloadable,
                     'month' => $monthKey,
@@ -348,7 +367,7 @@ class LearningMaterialService
             }
         }
 
-        return $material->fresh(['schoolClass', 'session', 'file', 'createdBy']) ?? $material;
+        return $material->fresh(['schoolClass', 'session', 'file', 'quiz', 'createdBy']) ?? $material;
     }
 
     public function toggleFlag(LearningMaterial $material, string $flag, User $actor): LearningMaterial
@@ -444,5 +463,26 @@ class LearningMaterialService
         }
 
         return $session;
+    }
+
+    private function resolveQuizForClass(SchoolClass $schoolClass, ?int $quizId): Quiz
+    {
+        if ($quizId === null) {
+            throw new InvalidArgumentException(__('Please select an online paper / quiz when material kind is Paper.'));
+        }
+
+        $quiz = Quiz::withoutGlobalScope(InstitutionScope::class)
+            ->where('institution_id', $schoolClass->institution_id)
+            ->find($quizId);
+
+        if ($quiz === null) {
+            throw new InvalidArgumentException(__('Selected online paper was not found in this institution.'));
+        }
+
+        if ($quiz->class_id !== null && (int) $quiz->class_id !== (int) $schoolClass->id) {
+            throw new InvalidArgumentException(__('Selected online paper belongs to a different class.'));
+        }
+
+        return $quiz;
     }
 }

@@ -181,6 +181,14 @@
                                                 <p class="mt-1 text-xs text-slate-500 line-clamp-1">
                                                     {{ \Illuminate\Support\Str::limit(strip_tags($material->content), 90) }}
                                                 </p>
+                                            @elseif ($material->isPaper() && $material->quiz)
+                                                <p class="mt-1 text-xs text-purple-700 font-medium">
+                                                    {{ $material->quiz->title }}
+                                                    &middot; {{ $material->quiz->mode->label() }}
+                                                    @if ($material->quiz->time_limit_minutes)
+                                                        &middot; {{ __(':min min', ['min' => $material->quiz->time_limit_minutes]) }}
+                                                    @endif
+                                                </p>
                                             @endif
                                         </div>
                                     </div>
@@ -359,7 +367,7 @@
                     {{-- Material Kind Selector --}}
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-2">{{ __('Material Type') }} *</label>
-                        <div class="grid grid-cols-3 gap-2">
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                             @foreach ($kinds as $kindCase)
                                 <label class="cursor-pointer rounded-xl border p-3 text-center transition {{ $formKind === $kindCase->value ? 'border-brand-600 bg-brand-50 text-brand-900 font-semibold' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50' }}">
                                     <input type="radio" wire:model.live="formKind" value="{{ $kindCase->value }}" class="sr-only" />
@@ -402,6 +410,26 @@
                                 class="w-full rounded-xl border-slate-300 text-sm focus:border-brand-500 focus:ring-brand-500"
                             />
                             @error('formUrl')
+                                <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
+                            @enderror
+                        </div>
+                    @elseif ($formKind === 'paper')
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">{{ __('Select Online Paper / Quiz') }} *</label>
+                            <select wire:model="formQuizId" class="w-full rounded-xl border-slate-300 text-sm focus:border-brand-500 focus:ring-brand-500">
+                                <option value="">{{ __('Choose an online paper or quiz...') }}</option>
+                                @foreach ($this->availableQuizzes as $quizOption)
+                                    <option value="{{ $quizOption->id }}">
+                                        {{ $quizOption->title }} ({{ $quizOption->mode->label() }} &middot; {{ $quizOption->status->label() }})
+                                    </option>
+                                @endforeach
+                            </select>
+                            @if ($this->availableQuizzes->isEmpty())
+                                <p class="mt-1 text-xs text-amber-600">
+                                    {{ __('No quizzes found for this class yet. Create one in Quiz Builder first.') }}
+                                </p>
+                            @endif
+                            @error('formQuizId')
                                 <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
                             @enderror
                         </div>

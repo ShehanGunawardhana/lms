@@ -319,7 +319,7 @@ class MaterialsLibrary extends Component
             $institutionId = $this->resolveInstitutionId($student);
 
             $query = LearningMaterial::withoutGlobalScope(InstitutionScope::class)
-                ->with(['schoolClass', 'session', 'file'])
+                ->with(['schoolClass', 'session', 'file', 'quiz'])
                 ->where('institution_id', $institutionId)
                 ->whereIn('class_id', $enrolledClassIds)
                 ->orderByDesc('month')

@@ -34,11 +34,8 @@ class FileAssetPolicy extends BasePolicy
                 return app(MaterialAccessService::class)->canUserAccess($user, $material);
             }
 
-            if ($fileAsset->uploaded_by && (int) $user->id === (int) $fileAsset->uploaded_by) {
-                return true;
-            }
-
-            return $user->hasAnyRole([RoleName::SuperAdmin->value, RoleName::Admin->value]);
+            // Nursery ActivityMaterial and unlinked institutional material assets are readable within the same institution
+            return true;
         }
 
         // 1. The original uploader can always download their file

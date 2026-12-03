@@ -6,7 +6,9 @@ namespace App\Livewire\Student;
 
 use App\Enums\QuestionType;
 use App\Enums\QuizAttemptStatus;
+use App\Enums\RoleName;
 use App\Models\Guardian;
+use App\Models\LearningMaterial;
 use App\Models\Question;
 use App\Models\QuestionOption;
 use App\Models\Quiz;
@@ -14,6 +16,8 @@ use App\Models\QuizAttempt;
 use App\Models\QuizAttemptAnswer;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\MaterialAccessService;
+use App\Support\Scopes\InstitutionScope;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -110,6 +114,43 @@ class QuizAttemptRunner extends Component
             $this->isParentAssisted = true;
         } elseif ($quiz->isNursery()) {
             $this->isParentAssisted = true;
+        }
+
+        // Gate access when launching an online paper linked inside a lecture material (§7.6, T-10.5)
+        if ($user->hasAnyRole([RoleName::Student->value, RoleName::Parent->value]) && ! $user->hasAnyRole([RoleName::SuperAdmin->value, RoleName::Admin->value, RoleName::Teacher->value])) {
+            $accessService = app(MaterialAccessService::class);
+
+            if (request()->filled('material')) {
+                $linkedMaterial = LearningMaterial::withoutGlobalScope(InstitutionScope::class)
+                    ->with('schoolClass')
+                    ->where('institution_id', (int) $institutionId)
+                    ->find((int) request()->query('material'));
+
+                abort_if($linkedMaterial === null || (int) $linkedMaterial->quiz_id !== (int) $quiz->id, 404);
+                abort_unless(
+                    $accessService->canUserAccess($user, $linkedMaterial),
+                    403,
+                    __('Unlock the corresponding billing month to open this online paper.')
+                );
+            } else {
+                $linkedMaterials = LearningMaterial::withoutGlobalScope(InstitutionScope::class)
+                    ->with('schoolClass')
+                    ->where('institution_id', (int) $institutionId)
+                    ->where('quiz_id', $quiz->id)
+                    ->get();
+
+                if ($linkedMaterials->isNotEmpty()) {
+                    $hasUnlockedMaterial = $linkedMaterials->contains(
+                        fn (LearningMaterial $item): bool => $accessService->canUserAccess($user, $item)
+                    );
+
+                    abort_unless(
+                        $hasUnlockedMaterial,
+                        403,
+                        __('Unlock the corresponding billing month to open this online paper.')
+                    );
+                }
+            }
         }
 
         if ($attempt && $attempt->exists) {
