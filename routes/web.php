@@ -44,6 +44,7 @@ use App\Livewire\Public\LecturerDirectory;
 use App\Livewire\Public\LecturerPortfolioPage;
 use App\Livewire\Public\PublicApplicationForm;
 use App\Livewire\Station\AttendanceStation;
+use App\Livewire\Station\PrintingStation;
 use App\Livewire\Student\AssignmentList;
 use App\Livewire\Student\AssignmentShow;
 use App\Livewire\Student\MaterialsLibrary;
@@ -439,9 +440,10 @@ Route::middleware(['auth'])->group(function () {
         ->middleware(['role:super_admin|admin|attendance_marshal', 'two_factor.enforce', 'throttle:attendance-scan'])
         ->name('station.attendance.scan');
 
-    Route::get('/station/printing', function () {
-        return view('stations.printing');
-    })->middleware('role:super_admin|admin|printing_staff')->name('station.printing');
+    // Printing Counter Station (§7.7, T-11.2)
+    Route::get('/station/printing', PrintingStation::class)
+        ->middleware(['role:super_admin|admin|printing_staff', 'two_factor.enforce'])
+        ->name('station.printing');
 
     // File Management
     Route::post('/files/upload/chunk', [ChunkUploadController::class, 'upload'])

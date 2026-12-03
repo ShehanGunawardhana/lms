@@ -18,9 +18,11 @@ use App\Models\ReprintRequest;
 use App\Models\SchoolClass;
 use App\Models\Setting;
 use App\Models\Student;
+use App\Models\StudentToken;
 use App\Models\User;
 use App\Support\Scopes\InstitutionScope;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -573,6 +575,253 @@ class PrintService
         );
 
         return $reprintRequest->fresh() ?? $reprintRequest;
+    }
+
+    /**
+     * Resolve a scanned QR pass (SHA-256 token) or student code into counter verification data (§7.7).
+     *
+     * @return array{
+     *     ok: bool,
+     *     status: string,
+     *     message: string,
+     *     student: Student|null,
+     *     classes: Collection<int, SchoolClass>,
+     *     monthly_statuses: list<array{class_id: int, class_title: string, month_key: string, month_label: string, status: PaymentStatus, is_free_card: bool}>,
+     *     materials: EloquentCollection<int, LearningMaterial>,
+     *     evaluations: array<int, array<string, mixed>>
+     * }
+     */
+    public function resolveStudentCounterScan(string $rawPayload, int $institutionId): array
+    {
+        $trimmed = trim($rawPayload);
+        if ($trimmed === '') {
+            return $this->emptyCounterScanResult('unknown', __('Scan a student QR pass or enter a valid student ID.'));
+        }
+
+        $hash = hash('sha256', $trimmed);
+
+        /** @var StudentToken|null $token */
+        $token = StudentToken::withoutGlobalScope(InstitutionScope::class)
+            ->with(['student.photo'])
+            ->where('institution_id', $institutionId)
+            ->where('token_hash', $hash)
+            ->first();
+
+        $student = $token?->student;
+
+        if ($token !== null) {
+            if ($token->isRevoked()) {
+                return $this->emptyCounterScanResult(
+                    'revoked',
+                    __('QR pass was revoked: :reason', ['reason' => $token->revocation_reason ?: __('Card invalidated')]),
+                    $student
+                );
+            }
+        } else {
+            // Optional fallback lookup by Student Code when operator manually enters student ID at counter
+            $qrPrefix = (string) config('portal.qr.prefix', 'LP1.');
+            if (! str_starts_with($trimmed, $qrPrefix)) {
+                /** @var Student|null $matchedByCode */
+                $matchedByCode = Student::withoutGlobalScope(InstitutionScope::class)
+                    ->with('photo')
+                    ->where('institution_id', $institutionId)
+                    ->whereRaw('LOWER(student_code) = ?', [mb_strtolower($trimmed)])
+                    ->first();
+                $student = $matchedByCode;
+            }
+        }
+
+        if ($student === null) {
+            return $this->emptyCounterScanResult('unknown', __('Unknown student QR pass or student ID.'));
+        }
+
+        if ($this->isInactiveStudent($student)) {
+            return $this->emptyCounterScanResult(
+                'blocked',
+                __('Student account is :status and cannot be cleared for printing.', ['status' => $student->resolvedStatus()->label()]),
+                $student
+            );
+        }
+
+        return $this->loadStudentCounterData($student);
+    }
+
+    /**
+     * Load enrolled classes, monthly fee clearance statuses, and printable materials for a verified student (§7.7).
+     *
+     * @return array{
+     *     ok: bool,
+     *     status: string,
+     *     message: string,
+     *     student: Student|null,
+     *     classes: Collection<int, SchoolClass>,
+     *     monthly_statuses: list<array{class_id: int, class_title: string, month_key: string, month_label: string, status: PaymentStatus, is_free_card: bool}>,
+     *     materials: EloquentCollection<int, LearningMaterial>,
+     *     evaluations: array<int, array<string, mixed>>
+     * }
+     */
+    public function loadStudentCounterData(Student $student): array
+    {
+        $student->loadMissing('photo');
+        $institutionId = (int) $student->institution_id;
+        $tz = $this->feeCalculationService->resolveInstitutionTimezone($institutionId);
+        $currentMonthKey = $this->feeCalculationService->normalizeMonth(now($tz)->toDateString(), $tz)->toDateString();
+
+        /** @var Collection<int, SchoolClass> $classes */
+        $classes = $student->classes()
+            ->withoutGlobalScope(InstitutionScope::class)
+            ->where('school_classes.institution_id', $institutionId)
+            ->wherePivot('status', EnrollmentStatus::Active->value)
+            ->orderBy('title')
+            ->get();
+
+        $classIds = $classes->pluck('id')->all();
+
+        if ($classIds === []) {
+            return [
+                'ok' => true,
+                'status' => 'ready',
+                'message' => __('Verified student pass — no active class enrollments found.'),
+                'student' => $student,
+                'classes' => $classes,
+                'monthly_statuses' => [],
+                'materials' => new EloquentCollection,
+                'evaluations' => [],
+            ];
+        }
+
+        /** @var EloquentCollection<int, LearningMaterial> $materials */
+        $materials = LearningMaterial::withoutGlobalScope(InstitutionScope::class)
+            ->with(['schoolClass', 'session', 'file'])
+            ->where('institution_id', $institutionId)
+            ->whereIn('class_id', $classIds)
+            ->where('is_printable', true)
+            ->orderByDesc('month')
+            ->orderBy('class_id')
+            ->orderBy('sort')
+            ->orderByDesc('id')
+            ->get();
+
+        $evaluations = $this->evaluateManyForStudent($student, $materials);
+
+        // Collect every relevant (class_id, month_key) pair (material months + current billing month)
+        /** @var array<string, array{class: SchoolClass, month_key: string}> $slotTargets */
+        $slotTargets = [];
+        foreach ($classes as $schoolClass) {
+            $slotTargets[$schoolClass->id.':'.$currentMonthKey] = [
+                'class' => $schoolClass,
+                'month_key' => $currentMonthKey,
+            ];
+        }
+        foreach ($materials as $material) {
+            if ($material->schoolClass !== null) {
+                $mk = $this->feeCalculationService->normalizeMonth($material->month, $tz)->toDateString();
+                $slotTargets[$material->class_id.':'.$mk] = [
+                    'class' => $material->schoolClass,
+                    'month_key' => $mk,
+                ];
+            }
+        }
+
+        $monthKeys = array_values(array_unique(array_map(fn (array $s): string => $s['month_key'], $slotTargets)));
+        /** @var array<string, Collection<int, Payment>> $paymentsBySlot */
+        $paymentsBySlot = [];
+        if ($monthKeys !== []) {
+            $payments = Payment::withoutGlobalScope(InstitutionScope::class)
+                ->where('institution_id', $institutionId)
+                ->where('student_id', $student->id)
+                ->whereIn('class_id', $classIds)
+                ->where(function ($q) use ($monthKeys): void {
+                    foreach ($monthKeys as $mk) {
+                        $q->orWhereDate('month', $mk);
+                    }
+                })
+                ->orderByDesc('id')
+                ->get(['id', 'class_id', 'month', 'status']);
+
+            foreach ($payments as $p) {
+                $sk = $p->class_id.':'.$p->month->toDateString();
+                if (! isset($paymentsBySlot[$sk])) {
+                    $paymentsBySlot[$sk] = new Collection;
+                }
+                $paymentsBySlot[$sk]->push($p);
+            }
+        }
+
+        $monthlyStatuses = [];
+        foreach ($slotTargets as $sk => $target) {
+            $schoolClass = $target['class'];
+            $mk = $target['month_key'];
+            $fee = $this->feeCalculationService->calculateClassFee($student, $schoolClass, $mk);
+            $slotPayments = $paymentsBySlot[$sk] ?? new Collection;
+
+            $isPaid = $slotPayments->contains(fn (Payment $p): bool => $p->status === PaymentStatus::Paid);
+            $hasFullCard = ($fee['free_card_type'] ?? null) === FreeCardType::Full->value;
+            $isExempt = (bool) $fee['is_exempt'];
+            $latest = $slotPayments->first();
+
+            if ($isPaid) {
+                $status = PaymentStatus::Paid;
+            } elseif ($hasFullCard || $isExempt) {
+                $status = PaymentStatus::FreeCard;
+            } elseif ($latest !== null && in_array($latest->status, [PaymentStatus::Pending, PaymentStatus::Rejected], true)) {
+                $status = $latest->status;
+            } else {
+                $status = PaymentStatus::Unpaid;
+            }
+
+            $monthlyStatuses[] = [
+                'class_id' => $schoolClass->id,
+                'class_title' => $schoolClass->title,
+                'month_key' => $mk,
+                'month_label' => $fee['month_label'],
+                'status' => $status,
+                'is_free_card' => $hasFullCard || $isExempt,
+            ];
+        }
+
+        usort($monthlyStatuses, function (array $a, array $b): int {
+            $cmp = strcmp($b['month_key'], $a['month_key']);
+
+            return $cmp !== 0 ? $cmp : strcmp($a['class_title'], $b['class_title']);
+        });
+
+        return [
+            'ok' => true,
+            'status' => 'ready',
+            'message' => __('Verified student pass loaded cleanly.'),
+            'student' => $student,
+            'classes' => $classes,
+            'monthly_statuses' => $monthlyStatuses,
+            'materials' => $materials,
+            'evaluations' => $evaluations,
+        ];
+    }
+
+    /**
+     * @return array{
+     *     ok: bool,
+     *     status: string,
+     *     message: string,
+     *     student: Student|null,
+     *     classes: Collection<int, SchoolClass>,
+     *     monthly_statuses: list<array{class_id: int, class_title: string, month_key: string, month_label: string, status: PaymentStatus, is_free_card: bool}>,
+     *     materials: EloquentCollection<int, LearningMaterial>,
+     *     evaluations: array<int, array<string, mixed>>
+     * }
+     */
+    private function emptyCounterScanResult(string $status, string $message, ?Student $student = null): array
+    {
+        return [
+            'ok' => false,
+            'status' => $status,
+            'message' => $message,
+            'student' => $student,
+            'classes' => new Collection,
+            'monthly_statuses' => [],
+            'materials' => new EloquentCollection,
+            'evaluations' => [],
+        ];
     }
 
     /**
