@@ -122,6 +122,15 @@
         <span>{{ __('Quizzes & Papers') }}</span>
     </a>
 
+    @hasrole('student')
+        <a href="{{ route('student.live-quiz') }}" class="group flex items-center px-3 py-2.5 text-sm font-medium rounded-xl transition-all duration-150 {{ request()->is('student/live-quiz*') ? 'bg-amber-600 text-white shadow-md shadow-amber-600/30 font-semibold' : 'text-slate-300 hover:text-white hover:bg-slate-800' }}">
+            <svg class="mr-3 shrink-0 h-5 w-5 {{ request()->is('student/live-quiz*') ? 'text-white' : 'text-amber-400 group-hover:text-amber-300' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+            </svg>
+            <span>{{ __('Live Class Quiz') }}</span>
+        </a>
+    @endhasrole
+
     @hasanyrole('super_admin|admin|teacher')
         <a href="{{ route('teacher.quizzes.index') }}" class="group flex items-center px-3 py-2.5 text-sm font-medium rounded-xl transition-all duration-150 {{ request()->is('teacher/quizzes*') ? 'bg-brand-600 text-white shadow-md shadow-brand-600/30 font-semibold' : 'text-slate-300 hover:text-white hover:bg-slate-800' }}">
             <svg class="mr-3 shrink-0 h-5 w-5 {{ request()->is('teacher/quizzes*') ? 'text-white' : 'text-slate-400 group-hover:text-white' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">

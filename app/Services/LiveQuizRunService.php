@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Enums\AttendanceStatus;
 use App\Enums\EnrollmentStatus;
 use App\Enums\LiveQuizRunState;
+use App\Enums\QuestionType;
 use App\Enums\QuizAttemptStatus;
 use App\Enums\RoleName;
 use App\Events\LiveQuizLobbyOpened;
@@ -25,6 +26,7 @@ use App\Models\Student;
 use App\Models\User;
 use App\Support\Scopes\InstitutionScope;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -376,6 +378,269 @@ class LiveQuizRunService
         }
 
         return $fresh;
+    }
+
+    /**
+     * Find a live quiz run by join code within an institution and sync timer expiration.
+     */
+    public function findByJoinCode(int $institutionId, string $joinCode): ?LiveQuizRun
+    {
+        $normalized = strtoupper(trim($joinCode));
+        if ($normalized === '') {
+            return null;
+        }
+
+        $run = LiveQuizRun::withoutGlobalScope(InstitutionScope::class)
+            ->with(['quiz', 'schoolClass', 'classSession'])
+            ->where('institution_id', $institutionId)
+            ->where('join_code', $normalized)
+            ->first();
+
+        return $run !== null ? $this->syncExpiration($run) : null;
+    }
+
+    /**
+     * Return active (lobby or running) live quiz runs relevant to a student's enrollments (§7.8).
+     *
+     * @return EloquentCollection<int, LiveQuizRun>
+     */
+    public function getStudentActiveRuns(Student $student): EloquentCollection
+    {
+        $institutionId = (int) $student->institution_id;
+
+        $enrolledClassIds = Enrollment::withoutGlobalScope(InstitutionScope::class)
+            ->where('institution_id', $institutionId)
+            ->where('student_id', $student->id)
+            ->where('status', EnrollmentStatus::Active->value)
+            ->pluck('class_id')
+            ->all();
+
+        $runs = LiveQuizRun::withoutGlobalScope(InstitutionScope::class)
+            ->with(['quiz', 'schoolClass', 'classSession'])
+            ->where('institution_id', $institutionId)
+            ->whereIn('state', [LiveQuizRunState::Lobby->value, LiveQuizRunState::Running->value])
+            ->where(function ($q) use ($enrolledClassIds): void {
+                $q->whereNull('class_id');
+                if ($enrolledClassIds !== []) {
+                    $q->orWhereIn('class_id', $enrolledClassIds);
+                }
+            })
+            ->latest('id')
+            ->get();
+
+        foreach ($runs as $idx => $run) {
+            $synced = $this->syncExpiration($run);
+            if ($synced->isClosed()) {
+                $runs->forget($idx);
+            } else {
+                $runs->put($idx, $synced);
+            }
+        }
+
+        return $runs->values();
+    }
+
+    /**
+     * Evaluate full student eligibility to participate in a live quiz run (§7.8).
+     *
+     * @return array{
+     *     eligible: bool,
+     *     reason: string,
+     *     message: string,
+     *     requires_checkin: bool,
+     *     is_checked_in: bool
+     * }
+     */
+    public function evaluateStudentEligibility(LiveQuizRun $run, Student $student): array
+    {
+        $run = $this->syncExpiration($run);
+        $requiresCheckin = $run->require_checkin && $run->class_session_id !== null;
+        $isCheckedIn = ! $requiresCheckin || $this->isStudentCheckedInForRun($run, $student);
+
+        if ((int) $student->institution_id !== (int) $run->institution_id) {
+            return [
+                'eligible' => false,
+                'reason' => 'wrong_institution',
+                'message' => __('This live quiz run belongs to a different institution.'),
+                'requires_checkin' => $requiresCheckin,
+                'is_checked_in' => false,
+            ];
+        }
+
+        if ($student->isSuspended() || $student->hasLeft()) {
+            return [
+                'eligible' => false,
+                'reason' => 'student_inactive',
+                'message' => __('Your student profile is inactive or suspended and cannot join live quizzes.'),
+                'requires_checkin' => $requiresCheckin,
+                'is_checked_in' => $isCheckedIn,
+            ];
+        }
+
+        if ($run->class_id !== null) {
+            $enrolled = Enrollment::withoutGlobalScope(InstitutionScope::class)
+                ->where('institution_id', $run->institution_id)
+                ->where('class_id', $run->class_id)
+                ->where('student_id', $student->id)
+                ->where('status', EnrollmentStatus::Active->value)
+                ->exists();
+
+            if (! $enrolled) {
+                return [
+                    'eligible' => false,
+                    'reason' => 'not_enrolled',
+                    'message' => __('You must be actively enrolled in this class to participate in this live quiz.'),
+                    'requires_checkin' => $requiresCheckin,
+                    'is_checked_in' => $isCheckedIn,
+                ];
+            }
+        }
+
+        if ($requiresCheckin && ! $isCheckedIn) {
+            return [
+                'eligible' => false,
+                'reason' => 'checkin_required',
+                'message' => __('Attendance check-in required: please scan your QR pass for this class session before joining the live quiz.'),
+                'requires_checkin' => true,
+                'is_checked_in' => false,
+            ];
+        }
+
+        if ($run->isClosed()) {
+            return [
+                'eligible' => false,
+                'reason' => 'run_closed',
+                'message' => __('This live quiz run has already ended.'),
+                'requires_checkin' => $requiresCheckin,
+                'is_checked_in' => $isCheckedIn,
+            ];
+        }
+
+        return [
+            'eligible' => true,
+            'reason' => 'ok',
+            'message' => __('Eligible to participate.'),
+            'requires_checkin' => $requiresCheckin,
+            'is_checked_in' => $isCheckedIn,
+        ];
+    }
+
+    /**
+     * Create or resume the student's QuizAttempt for an active running LiveQuizRun (§7.8).
+     *
+     * @throws AuthorizationException
+     */
+    public function startOrResumeStudentAttempt(LiveQuizRun $run, Student $student, User $user): QuizAttempt
+    {
+        if ((int) $user->institution_id !== (int) $run->institution_id) {
+            throw new AuthorizationException(__('Cross-institution access denied.'));
+        }
+
+        if ($student->user_id !== null && (int) $student->user_id !== (int) $user->id) {
+            throw new AuthorizationException(__('Student record does not belong to the authenticated user.'));
+        }
+
+        $run = $this->syncExpiration($run);
+        $eval = $this->evaluateStudentEligibility($run, $student);
+
+        if (! $eval['eligible']) {
+            throw new InvalidArgumentException($eval['message']);
+        }
+
+        if (! $run->isRunning()) {
+            throw new InvalidArgumentException(__('Please wait in the lobby until your lecturer starts the live quiz.'));
+        }
+
+        return DB::transaction(function () use ($run, $student, $user): QuizAttempt {
+            $existing = QuizAttempt::withoutGlobalScope(InstitutionScope::class)
+                ->where('institution_id', $run->institution_id)
+                ->where('live_quiz_run_id', $run->id)
+                ->where('student_id', $student->id)
+                ->latest('id')
+                ->first();
+
+            if ($existing !== null) {
+                return $existing;
+            }
+
+            /** @var Quiz $quiz */
+            $quiz = $run->quiz()->withoutGlobalScope(InstitutionScope::class)->firstOrFail();
+            $quizQuestions = $quiz->quizQuestions()
+                ->with(['question.options'])
+                ->orderBy('order_position')
+                ->get();
+
+            if ($quizQuestions->isEmpty()) {
+                throw new InvalidArgumentException(__('This live quiz currently has no questions configured.'));
+            }
+
+            $questionIds = $quizQuestions->pluck('question_id')->all();
+            if ($quiz->shuffle_questions) {
+                shuffle($questionIds);
+            }
+
+            $optionsOrder = [];
+            foreach ($quizQuestions as $qq) {
+                if ($qq->question === null || $qq->question->options->isEmpty()) {
+                    continue;
+                }
+
+                if ($qq->question->type === QuestionType::Matching) {
+                    $leftIds = $qq->question->options->pluck('id')->map(fn ($id): int => (int) $id)->all();
+                    $rightIds = $leftIds;
+                    if ($quiz->shuffle_options) {
+                        shuffle($leftIds);
+                        shuffle($rightIds);
+                    }
+                    $optionsOrder[(string) $qq->question->id] = [
+                        'left' => $leftIds,
+                        'right' => $rightIds,
+                    ];
+                } elseif ($quiz->shuffle_options) {
+                    $optIds = $qq->question->options->pluck('id')->map(fn ($id): int => (int) $id)->all();
+                    shuffle($optIds);
+                    $optionsOrder[(string) $qq->question->id] = $optIds;
+                }
+            }
+
+            $attemptNumber = QuizAttempt::withoutGlobalScope(InstitutionScope::class)
+                ->where('institution_id', $run->institution_id)
+                ->where('quiz_id', $quiz->id)
+                ->where('student_id', $student->id)
+                ->count() + 1;
+
+            return QuizAttempt::create([
+                'institution_id' => $run->institution_id,
+                'quiz_id' => $quiz->id,
+                'live_quiz_run_id' => $run->id,
+                'user_id' => $user->id,
+                'student_id' => $student->id,
+                'attempt_number' => $attemptNumber,
+                'status' => QuizAttemptStatus::InProgress,
+                'started_at' => now(),
+                'total_marks' => $quiz->total_marks,
+                'question_order' => $questionIds,
+                'options_order' => $optionsOrder,
+            ]);
+        });
+    }
+
+    /**
+     * Submit and immediately auto-mark a student's live quiz attempt via QuizGrader (§7.8).
+     */
+    public function submitStudentAttempt(LiveQuizRun $run, QuizAttempt $attempt, bool $isTimedOut = false): QuizAttempt
+    {
+        if ((int) $attempt->live_quiz_run_id !== (int) $run->id) {
+            throw new InvalidArgumentException(__('Attempt does not belong to this live quiz run.'));
+        }
+
+        if ($attempt->isFinished()) {
+            return $attempt->fresh(['answers.question.options', 'quiz', 'liveRun']) ?? $attempt;
+        }
+
+        $graded = $this->quizGrader->gradeAttempt($attempt, isTimedOut: $isTimedOut);
+
+        return $graded->fresh(['answers.question.options', 'quiz', 'liveRun']) ?? $graded;
     }
 
     /**

@@ -49,6 +49,7 @@ use App\Livewire\Station\AttendanceStation;
 use App\Livewire\Station\PrintingStation;
 use App\Livewire\Student\AssignmentList;
 use App\Livewire\Student\AssignmentShow;
+use App\Livewire\Student\LiveQuizRunner;
 use App\Livewire\Student\MaterialsLibrary;
 use App\Livewire\Student\QuizAttemptRunner;
 use App\Livewire\Student\StudentDashboard;
@@ -399,6 +400,11 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/student/materials/{student?}', MaterialsLibrary::class)
         ->middleware(['role:super_admin|admin|student|parent', 'two_factor.enforce'])
         ->name('student.materials.index');
+
+    // Student Live In-Class Quiz Room (§7.8, T-12.2)
+    Route::get('/student/live-quiz/{run?}', LiveQuizRunner::class)
+        ->middleware(['role:student'])
+        ->name('student.live-quiz');
 
     Route::get('/cashier/dashboard', PaymentVerificationQueue::class)
         ->middleware(['role:super_admin|admin|cashier', 'two_factor.enforce'])

@@ -186,6 +186,16 @@ class QuizAttempt extends Model
 
     public function getRemainingSeconds(): ?int
     {
+        if ($this->live_quiz_run_id !== null) {
+            $run = $this->relationLoaded('liveRun')
+                ? $this->liveRun
+                : LiveQuizRun::withoutGlobalScopes()->find($this->live_quiz_run_id);
+
+            if ($run !== null) {
+                return $run->remainingSeconds();
+            }
+        }
+
         $this->loadMissing('quiz');
         if (! $this->quiz || ! $this->quiz->time_limit_minutes || $this->quiz->isNursery()) {
             return null;
