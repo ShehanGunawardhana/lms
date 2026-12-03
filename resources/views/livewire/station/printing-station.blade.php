@@ -38,6 +38,13 @@
                 <span>{{ $cameraActive ? __('Camera Active') : __('Enable Camera') }}</span>
             </button>
 
+            <a
+                href="{{ route('admin.printing.reports') }}"
+                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-200 hover:bg-slate-700 border border-slate-700 transition-colors"
+            >
+                <span>{{ __('Daily Report & Audit') }}</span>
+            </a>
+
             <button
                 type="button"
                 wire:click="toggleSound"

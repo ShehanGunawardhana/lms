@@ -17,6 +17,7 @@ use App\Livewire\Admin\AuditLogViewer;
 use App\Livewire\Admin\ClassEnrollmentManager;
 use App\Livewire\Admin\ClassManager;
 use App\Livewire\Admin\ClassScheduleManager;
+use App\Livewire\Admin\DailyPrintReport;
 use App\Livewire\Admin\FreeCardManager;
 use App\Livewire\Admin\ManualAttendanceManager;
 use App\Livewire\Admin\NurseryStudentManager;
@@ -200,6 +201,11 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/admin/reprints', ReprintApprovalQueue::class)
         ->middleware(['role:super_admin|admin', 'two_factor.enforce'])
         ->name('admin.reprints.index');
+
+    // Daily Print Report & Print Audit Trail (§7.7, §13, T-11.4)
+    Route::get('/admin/printing/reports', DailyPrintReport::class)
+        ->middleware(['role:super_admin|admin|printing_staff', 'two_factor.enforce'])
+        ->name('admin.printing.reports');
 
     // Lecturer Portfolio Approval Queue (§5.5, T-2.3)
     Route::get('/admin/portfolios', PortfolioReviewQueue::class)
