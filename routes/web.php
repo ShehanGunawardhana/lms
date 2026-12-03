@@ -22,6 +22,7 @@ use App\Livewire\Admin\ManualAttendanceManager;
 use App\Livewire\Admin\NurseryStudentManager;
 use App\Livewire\Admin\ParentApprovalsQueue;
 use App\Livewire\Admin\PortfolioReviewQueue;
+use App\Livewire\Admin\ReprintApprovalQueue;
 use App\Livewire\Admin\StudentRegistrationManager;
 use App\Livewire\Admin\TeacherInvite;
 use App\Livewire\Admin\UserManager;
@@ -194,6 +195,11 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/admin/free-cards', FreeCardManager::class)
         ->middleware(['role:super_admin|admin', 'two_factor.enforce'])
         ->name('admin.free-cards.index');
+
+    // Printing Reprint Approval Queue (§7.7, T-11.3)
+    Route::get('/admin/reprints', ReprintApprovalQueue::class)
+        ->middleware(['role:super_admin|admin', 'two_factor.enforce'])
+        ->name('admin.reprints.index');
 
     // Lecturer Portfolio Approval Queue (§5.5, T-2.3)
     Route::get('/admin/portfolios', PortfolioReviewQueue::class)

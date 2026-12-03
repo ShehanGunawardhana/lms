@@ -230,6 +230,15 @@
                 <span>{{ __('Print Counter') }}</span>
             </a>
         @endhasanyrole
+
+        @hasanyrole('super_admin|admin')
+            <a href="{{ route('admin.reprints.index') }}" class="group flex items-center px-3 py-2.5 text-sm font-medium rounded-xl transition-all duration-150 {{ request()->is('admin/reprints*') ? 'bg-brand-600 text-white shadow-md shadow-brand-600/30 font-semibold' : 'text-slate-300 hover:text-white hover:bg-slate-800' }}">
+                <svg class="mr-3 shrink-0 h-5 w-5 {{ request()->is('admin/reprints*') ? 'text-white' : 'text-slate-400 group-hover:text-white' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+                <span>{{ __('Reprint Approvals') }}</span>
+            </a>
+        @endhasanyrole
     @endif
 
     <!-- Communication -->

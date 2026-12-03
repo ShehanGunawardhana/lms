@@ -7,6 +7,7 @@ namespace App\Livewire\Station;
 use App\Enums\RoleName;
 use App\Models\LearningMaterial;
 use App\Models\PrintRecord;
+use App\Models\ReprintRequest;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
@@ -14,6 +15,7 @@ use App\Services\FeeCalculationService;
 use App\Services\PrintService;
 use App\Support\Scopes\InstitutionScope;
 use Illuminate\Contracts\View\View;
+use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\RateLimiter;
 use InvalidArgumentException;
@@ -23,6 +25,8 @@ use Livewire\Component;
 #[Layout('layouts.station')]
 class PrintingStation extends Component
 {
+    use AuthorizesRequests;
+
     public string $qrPayload = '';
 
     public ?int $activeStudentId = null;
@@ -47,6 +51,16 @@ class PrintingStation extends Component
     public ?string $actionStatus = null;
 
     public ?string $actionError = null;
+
+    public bool $showReprintModal = false;
+
+    public ?int $reprintRecordId = null;
+
+    public string $reprintMaterialTitle = '';
+
+    public string $reprintStudentName = '';
+
+    public string $reprintReason = '';
 
     public function mount(): void
     {
@@ -190,6 +204,69 @@ class PrintingStation extends Component
         } catch (InvalidArgumentException $e) {
             $this->actionError = $e->getMessage();
             $this->dispatch('station-scan-feedback', tone: 'red', playSound: $this->soundEnabled);
+        }
+    }
+
+    public function openReprintModal(int $printRecordId): void
+    {
+        $operator = $this->resolveOperator();
+        $institutionId = $this->resolveInstitutionId($operator);
+        $this->authorize('create', ReprintRequest::class);
+
+        $record = PrintRecord::withoutGlobalScope(InstitutionScope::class)
+            ->with(['material', 'student'])
+            ->where('institution_id', $institutionId)
+            ->find($printRecordId);
+
+        abort_if($record === null, 404);
+
+        $this->reprintRecordId = $record->id;
+        $this->reprintMaterialTitle = $record->material !== null ? $record->material->title : (string) __('Material');
+        $this->reprintStudentName = $record->student !== null ? $record->student->full_name : (string) __('Student');
+        $this->reprintReason = '';
+        $this->resetValidation();
+        $this->showReprintModal = true;
+    }
+
+    public function closeReprintModal(): void
+    {
+        $this->showReprintModal = false;
+        $this->reprintRecordId = null;
+        $this->reprintMaterialTitle = '';
+        $this->reprintStudentName = '';
+        $this->reprintReason = '';
+        $this->resetValidation();
+    }
+
+    public function submitReprintRequest(PrintService $printService): void
+    {
+        $operator = $this->resolveOperator();
+        $institutionId = $this->resolveInstitutionId($operator);
+        $this->authorize('create', ReprintRequest::class);
+
+        $this->validate([
+            'reprintReason' => ['required', 'string', 'min:3', 'max:500'],
+        ]);
+
+        if ($this->reprintRecordId === null) {
+            return;
+        }
+
+        $record = PrintRecord::withoutGlobalScope(InstitutionScope::class)
+            ->with('material')
+            ->where('institution_id', $institutionId)
+            ->find($this->reprintRecordId);
+
+        abort_if($record === null, 404);
+
+        try {
+            $printService->requestReprint($record, $operator, $this->reprintReason);
+            $this->actionStatus = __('Reprint request submitted for admin approval.');
+            $this->actionError = null;
+            $this->closeReprintModal();
+            $this->dispatch('station-scan-feedback', tone: 'amber', playSound: $this->soundEnabled);
+        } catch (InvalidArgumentException $e) {
+            $this->addError('reprintReason', $e->getMessage());
         }
     }
 
