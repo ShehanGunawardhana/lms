@@ -173,6 +173,14 @@ class Quiz extends Model
         return $this->hasMany(LearningMaterial::class, 'quiz_id');
     }
 
+    /**
+     * @return HasMany<LiveQuizRun, $this>
+     */
+    public function liveRuns(): HasMany
+    {
+        return $this->hasMany(LiveQuizRun::class, 'quiz_id')->latest('id');
+    }
+
     public function getAttemptsCountForUser(int $userId, ?int $studentId = null): int
     {
         $query = $this->attempts()->where('status', '!=', QuizAttemptStatus::InProgress->value);

@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $institution_id
  * @property int $quiz_id
+ * @property int|null $live_quiz_run_id
  * @property int $user_id
  * @property int|null $student_id
  * @property int $attempt_number
@@ -56,6 +57,7 @@ class QuizAttempt extends Model
     protected $fillable = [
         'institution_id',
         'quiz_id',
+        'live_quiz_run_id',
         'user_id',
         'student_id',
         'attempt_number',
@@ -107,6 +109,14 @@ class QuizAttempt extends Model
     public function quiz(): BelongsTo
     {
         return $this->belongsTo(Quiz::class, 'quiz_id');
+    }
+
+    /**
+     * @return BelongsTo<LiveQuizRun, $this>
+     */
+    public function liveRun(): BelongsTo
+    {
+        return $this->belongsTo(LiveQuizRun::class, 'live_quiz_run_id');
     }
 
     /**

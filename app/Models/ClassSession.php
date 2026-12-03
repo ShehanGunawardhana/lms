@@ -147,6 +147,14 @@ class ClassSession extends Model
     }
 
     /**
+     * @return HasMany<LiveQuizRun, $this>
+     */
+    public function liveQuizRuns(): HasMany
+    {
+        return $this->hasMany(LiveQuizRun::class, 'class_session_id')->latest('id');
+    }
+
+    /**
      * @return HasMany<AttendanceRecord, $this>
      */
     public function attendanceRecords(): HasMany

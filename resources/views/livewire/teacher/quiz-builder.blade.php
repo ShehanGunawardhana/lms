@@ -251,6 +251,16 @@
 
                     <!-- Right action buttons -->
                     <div class="flex items-center gap-1.5 self-end lg:self-center shrink-0">
+                        @if ($quiz->isLive() || ($quiz->isPublished() && $quiz->class_session_id !== null))
+                            <a
+                                href="{{ route('teacher.quizzes.live', $quiz->id) }}"
+                                title="{{ __('Live Classroom Console') }}"
+                                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-amber-100 text-amber-800 hover:bg-amber-200 border border-amber-200 transition-colors"
+                            >
+                                <span>{{ __('Live Run') }}</span>
+                            </a>
+                        @endif
+
                         <!-- Preview -->
                         <button
                             type="button"

@@ -58,6 +58,7 @@ use App\Livewire\Teacher\ActivityReviewManager;
 use App\Livewire\Teacher\AssignmentManager;
 use App\Livewire\Teacher\AssignmentReviewManager;
 use App\Livewire\Teacher\LecturerApplicationQueue;
+use App\Livewire\Teacher\LiveQuizConsole;
 use App\Livewire\Teacher\MaterialManager;
 use App\Livewire\Teacher\PortfolioEditor;
 use App\Livewire\Teacher\QuestionBank;
@@ -286,6 +287,11 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/teacher/quizzes/{quiz}/analytics', QuizAnalytics::class)
         ->middleware(['role:super_admin|admin|teacher', 'two_factor.enforce'])
         ->name('teacher.quizzes.analytics');
+
+    // Live Classroom Quiz Run Console (§7.8, T-12.1)
+    Route::get('/teacher/quizzes/{quiz}/live/{run?}', LiveQuizConsole::class)
+        ->middleware(['role:super_admin|admin|teacher', 'two_factor.enforce'])
+        ->name('teacher.quizzes.live');
 
     // Quizzes route handler
     Route::get('/quizzes', function () {
