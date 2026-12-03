@@ -10,10 +10,12 @@ use App\Models\AttendanceRecord;
 use App\Models\Discount;
 use App\Models\LearningMaterial;
 use App\Models\Payment;
+use App\Models\PrintRecord;
 use App\Models\Question;
 use App\Models\Quiz;
 use App\Models\QuizAttempt;
 use App\Models\Receipt;
+use App\Models\ReprintRequest;
 use App\Models\ScanLog;
 use App\Models\Student;
 use App\Policies\AssignmentPolicy;
@@ -22,10 +24,12 @@ use App\Policies\AttendanceRecordPolicy;
 use App\Policies\DiscountPolicy;
 use App\Policies\LearningMaterialPolicy;
 use App\Policies\PaymentPolicy;
+use App\Policies\PrintRecordPolicy;
 use App\Policies\QuestionPolicy;
 use App\Policies\QuizAttemptPolicy;
 use App\Policies\QuizPolicy;
 use App\Policies\ReceiptPolicy;
+use App\Policies\ReprintRequestPolicy;
 use App\Policies\ScanLogPolicy;
 use App\Policies\StudentPolicy;
 use App\Services\InstitutionContext;
@@ -77,7 +81,9 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Discount::class, DiscountPolicy::class);
         Gate::policy(LearningMaterial::class, LearningMaterialPolicy::class);
         Gate::policy(Payment::class, PaymentPolicy::class);
+        Gate::policy(PrintRecord::class, PrintRecordPolicy::class);
         Gate::policy(Receipt::class, ReceiptPolicy::class);
+        Gate::policy(ReprintRequest::class, ReprintRequestPolicy::class);
         Gate::policy(ScanLog::class, ScanLogPolicy::class);
 
         // Rate limiting for the attendance QR scan endpoint (§14, T-8.3)

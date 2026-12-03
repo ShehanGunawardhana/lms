@@ -208,6 +208,14 @@ class Student extends Model
     }
 
     /**
+     * @return HasMany<PrintRecord, $this>
+     */
+    public function printRecords(): HasMany
+    {
+        return $this->hasMany(PrintRecord::class, 'student_id');
+    }
+
+    /**
      * @return HasMany<QuizAttempt, $this>
      */
     public function quizAttempts(): HasMany

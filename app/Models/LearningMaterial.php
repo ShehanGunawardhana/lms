@@ -10,6 +10,7 @@ use App\Support\Traits\BelongsToInstitution;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
@@ -142,6 +143,14 @@ class LearningMaterial extends Model
     public function createdBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * @return HasMany<PrintRecord, $this>
+     */
+    public function printRecords(): HasMany
+    {
+        return $this->hasMany(PrintRecord::class, 'material_id');
     }
 
     public function isPreview(): bool
