@@ -323,6 +323,198 @@
                 </div>
             </div>
         </div>
+
+        {{-- Instant Auto-Marked Results & Question Breakdown (§7.8, T-12.3) --}}
+        @if ($runResults !== null)
+            @php
+                $resSummary = $runResults['summary'];
+                $studentRows = $runResults['student_results'];
+                $questionRows = $runResults['question_breakdown'];
+            @endphp
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="px-5 py-4 border-b border-slate-200 bg-slate-50 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900">{{ __('Instant Auto-Marked Results') }}</h2>
+                        <div class="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-600">
+                            <span><strong>{{ $resSummary['submitted_count'] }}</strong> {{ __('graded') }}</span>
+                            <span>·</span>
+                            <span>{{ __('Avg') }}: <strong>{{ number_format($resSummary['average_score'], 1) }} / {{ number_format($resSummary['total_marks'], 1) }} ({{ number_format($resSummary['average_percentage'], 1) }}%)</strong></span>
+                            <span>·</span>
+                            <span>{{ __('Pass Rate') }}: <strong>{{ number_format($resSummary['pass_rate'], 1) }}%</strong></span>
+                            <span>·</span>
+                            <span>{{ __('High Score') }}: <strong>{{ number_format($resSummary['highest_score'], 1) }}</strong></span>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="inline-flex rounded-xl bg-slate-200/70 p-1">
+                            <button
+                                type="button"
+                                wire:click="setResultsTab('leaderboard')"
+                                class="px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer {{ $resultsTab === 'leaderboard' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900' }}"
+                            >
+                                {{ __('Student Leaderboard') }}
+                            </button>
+                            <button
+                                type="button"
+                                wire:click="setResultsTab('questions')"
+                                class="px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer {{ $resultsTab === 'questions' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900' }}"
+                            >
+                                {{ __('Question Accuracy') }}
+                            </button>
+                        </div>
+
+                        <button
+                            type="button"
+                            wire:click="exportResultsCsv"
+                            class="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                        >
+                            {{ __('Export Run CSV') }}
+                        </button>
+                    </div>
+                </div>
+
+                @if ($resultsTab === 'leaderboard')
+                    <div class="px-5 py-3 border-b border-slate-100 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <input
+                            type="text"
+                            wire:model.live.debounce.300ms="resultsSearch"
+                            placeholder="{{ __('Filter students by name or code...') }}"
+                            class="w-full sm:w-72 rounded-xl border border-slate-300 px-3 py-2 text-xs focus:border-brand-500 focus:ring-brand-500"
+                        />
+                        <span class="text-xs text-slate-500">
+                            {{ __('Showing :count participant(s)', ['count' => $studentRows->count()]) }}
+                        </span>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-slate-200 text-sm">
+                            <thead class="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
+                                <tr>
+                                    <th class="px-4 py-3 text-left font-semibold">{{ __('Rank') }}</th>
+                                    <th class="px-4 py-3 text-left font-semibold">{{ __('Student') }}</th>
+                                    <th class="px-4 py-3 text-left font-semibold">{{ __('Status') }}</th>
+                                    <th class="px-4 py-3 text-right font-semibold">{{ __('Correct') }}</th>
+                                    <th class="px-4 py-3 text-right font-semibold">{{ __('Score') }}</th>
+                                    <th class="px-4 py-3 text-right font-semibold">{{ __('Outcome') }}</th>
+                                    <th class="px-4 py-3 text-right font-semibold">{{ __('Time') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 bg-white">
+                                @forelse ($studentRows as $row)
+                                    <tr class="hover:bg-slate-50/70">
+                                        <td class="px-4 py-3 font-mono font-bold text-slate-700">
+                                            {{ $row['rank'] !== null ? '#'.$row['rank'] : '—' }}
+                                        </td>
+                                        <td class="px-4 py-3">
+                                            <div class="font-semibold text-slate-900">{{ $row['student_name'] }}</div>
+                                            <div class="text-xs font-mono text-slate-500">{{ $row['student_code'] }}</div>
+                                        </td>
+                                        <td class="px-4 py-3">
+                                            @php
+                                                $rowStatusBadge = $row['status'] === 'in_progress'
+                                                    ? 'bg-amber-100 text-amber-800'
+                                                    : ($row['status'] === 'timed_out' ? 'bg-indigo-100 text-indigo-800' : 'bg-emerald-100 text-emerald-800');
+                                            @endphp
+                                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold {{ $rowStatusBadge }}">
+                                                {{ $row['status_label'] }}
+                                            </span>
+                                        </td>
+                                        <td class="px-4 py-3 text-right font-mono text-slate-700">
+                                            @if ($row['status'] === 'in_progress')
+                                                {{ $row['answered_count'] }} {{ __('ans') }}
+                                            @else
+                                                {{ $row['correct_count'] }} / {{ $totalQuestions }}
+                                            @endif
+                                        </td>
+                                        <td class="px-4 py-3 text-right font-mono font-bold text-slate-900">
+                                            @if ($row['status'] === 'in_progress')
+                                                —
+                                            @else
+                                                {{ number_format($row['score'], 1) }} / {{ number_format($row['total_marks'], 1) }}
+                                                <span class="text-xs font-normal text-slate-500">({{ number_format($row['percentage'], 1) }}%)</span>
+                                            @endif
+                                        </td>
+                                        <td class="px-4 py-3 text-right">
+                                            @if ($row['status'] === 'in_progress')
+                                                <span class="text-xs text-slate-400">{{ __('Live') }}</span>
+                                            @elseif ($row['passed'])
+                                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">{{ __('Passed') }}</span>
+                                            @else
+                                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">{{ __('Needs Review') }}</span>
+                                            @endif
+                                        </td>
+                                        <td class="px-4 py-3 text-right font-mono text-xs text-slate-600">
+                                            {{ $row['status'] === 'in_progress' ? '—' : $row['time_spent_seconds'].'s' }}
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="7" class="px-4 py-8 text-center text-sm text-slate-500">
+                                            {{ __('No student responses recorded in this live run yet.') }}
+                                        </td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                @else
+                    <div class="p-5 space-y-4">
+                        @forelse ($questionRows as $qRow)
+                            <div class="rounded-xl border border-slate-200 p-4 space-y-3">
+                                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                                    <div>
+                                        <span class="text-xs font-bold uppercase tracking-wider text-slate-500">
+                                            Q{{ $qRow['order_position'] }} · {{ $qRow['type_label'] }} · {{ number_format($qRow['max_marks'], 1) }} {{ __('marks') }}
+                                        </span>
+                                        <h3 class="text-sm font-bold text-slate-900 mt-0.5">{{ $qRow['question_text'] }}</h3>
+                                    </div>
+                                    <div class="text-right shrink-0">
+                                        <div class="text-base font-black text-indigo-700">{{ number_format($qRow['accuracy_percentage'], 1) }}% {{ __('accuracy') }}</div>
+                                        <div class="text-xs text-slate-500">
+                                            {{ $qRow['correct_count'] }} / {{ $qRow['graded_responses_count'] }} {{ __('correct') }}
+                                            @if ($qRow['live_answers_count'] > $qRow['graded_responses_count'])
+                                                ({{ $qRow['live_answers_count'] }} {{ __('live saved') }})
+                                            @endif
+                                        </div>
+                                    </div>
+                                </div>
+
+                                @if (! empty($qRow['options_distribution']))
+                                    <div class="space-y-2 pt-1">
+                                        @foreach ($qRow['options_distribution'] as $optIndex => $optDist)
+                                            <div class="space-y-1">
+                                                <div class="flex items-center justify-between text-xs">
+                                                    <span class="font-medium {{ $optDist['is_correct'] ? 'text-emerald-800 font-bold' : 'text-slate-700' }}">
+                                                        {{ chr(65 + $optIndex) }}. {{ $optDist['option_text'] }}
+                                                        @if ($optDist['is_correct'])
+                                                            ✓
+                                                        @endif
+                                                    </span>
+                                                    <span class="font-mono text-slate-600">
+                                                        {{ $optDist['chosen_count'] }} ({{ number_format($optDist['percentage'], 1) }}%)
+                                                    </span>
+                                                </div>
+                                                <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
+                                                    <div
+                                                        class="h-full rounded-full {{ $optDist['is_correct'] ? 'bg-emerald-500' : 'bg-slate-400' }}"
+                                                        style="width: {{ min(100, max(0, $optDist['percentage'])) }}%"
+                                                    ></div>
+                                                </div>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                @endif
+                            </div>
+                        @empty
+                            <div class="text-center text-sm text-slate-500 py-6">
+                                {{ __('No questions found for this quiz.') }}
+                            </div>
+                        @endforelse
+                    </div>
+                @endif
+            </div>
+        @endif
     @endif
 
     {{-- Recent Live Runs History --}}
@@ -461,6 +653,7 @@
                 .listen('.live-quiz.started', () => this.$wire.refreshRunState())
                 .listen('.live-quiz.timer_updated', () => this.$wire.refreshRunState())
                 .listen('.live-quiz.question_changed', () => this.$wire.refreshRunState())
+                .listen('.live-quiz.submission_recorded', () => this.$wire.refreshRunState())
                 .listen('.live-quiz.stopped', () => this.$wire.refreshRunState());
         },
 

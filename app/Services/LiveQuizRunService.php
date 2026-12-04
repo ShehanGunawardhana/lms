@@ -14,6 +14,7 @@ use App\Events\LiveQuizLobbyOpened;
 use App\Events\LiveQuizQuestionChanged;
 use App\Events\LiveQuizStarted;
 use App\Events\LiveQuizStopped;
+use App\Events\LiveQuizSubmissionRecorded;
 use App\Events\LiveQuizTimerUpdated;
 use App\Models\AttendanceRecord;
 use App\Models\ClassSession;
@@ -21,14 +22,17 @@ use App\Models\Enrollment;
 use App\Models\LiveQuizRun;
 use App\Models\Quiz;
 use App\Models\QuizAttempt;
+use App\Models\QuizAttemptAnswer;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
 use App\Support\Scopes\InstitutionScope;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class LiveQuizRunService
 {
@@ -639,8 +643,305 @@ class LiveQuizRunService
         }
 
         $graded = $this->quizGrader->gradeAttempt($attempt, isTimedOut: $isTimedOut);
+        $fresh = $graded->fresh(['answers.question.options', 'quiz', 'liveRun']) ?? $graded;
 
-        return $graded->fresh(['answers.question.options', 'quiz', 'liveRun']) ?? $graded;
+        LiveQuizSubmissionRecorded::dispatch($run, $fresh);
+
+        return $fresh;
+    }
+
+    /**
+     * Compute instant auto-marked leaderboard and per-question accuracy for a live quiz run (§7.8).
+     *
+     * @return array{
+     *     summary: array{
+     *         joined_count: int,
+     *         in_progress_count: int,
+     *         submitted_count: int,
+     *         passed_count: int,
+     *         pass_rate: float,
+     *         average_score: float,
+     *         average_percentage: float,
+     *         highest_score: float,
+     *         lowest_score: float,
+     *         total_marks: float
+     *     },
+     *     student_results: Collection<int, array{
+     *         rank: int|null,
+     *         attempt_id: int,
+     *         student_id: int|null,
+     *         student_code: string,
+     *         student_name: string,
+     *         status: string,
+     *         status_label: string,
+     *         score: float,
+     *         total_marks: float,
+     *         percentage: float,
+     *         passed: bool,
+     *         answered_count: int,
+     *         correct_count: int,
+     *         time_spent_seconds: int,
+     *         completed_at: string|null
+     *     }>,
+     *     question_breakdown: Collection<int, array{
+     *         order_position: int,
+     *         question_id: int,
+     *         title: string,
+     *         question_text: string,
+     *         type_label: string,
+     *         max_marks: float,
+     *         live_answers_count: int,
+     *         graded_responses_count: int,
+     *         correct_count: int,
+     *         incorrect_count: int,
+     *         accuracy_percentage: float,
+     *         options_distribution: array<int, array{
+     *             option_id: int,
+     *             option_text: string,
+     *             is_correct: bool,
+     *             chosen_count: int,
+     *             percentage: float
+     *         }>
+     *     }>
+     * }
+     */
+    public function getRunResultsSummary(LiveQuizRun $run, ?string $search = null): array
+    {
+        $institutionId = (int) $run->institution_id;
+
+        /** @var Quiz|null $quiz */
+        $quiz = $run->quiz()
+            ->withoutGlobalScope(InstitutionScope::class)
+            ->with(['quizQuestions.question.options'])
+            ->first();
+
+        $totalMarks = (float) ($quiz->total_marks ?? 0.0);
+
+        $attempts = QuizAttempt::withoutGlobalScope(InstitutionScope::class)
+            ->with([
+                'student' => fn ($q) => $q->withoutGlobalScope(InstitutionScope::class),
+                'user' => fn ($q) => $q->withoutGlobalScope(InstitutionScope::class),
+                'answers',
+            ])
+            ->where('institution_id', $institutionId)
+            ->where('live_quiz_run_id', $run->id)
+            ->get();
+
+        $finished = $attempts->filter(fn (QuizAttempt $a): bool => $a->status->isFinished());
+        $inProgressCount = $attempts->filter(fn (QuizAttempt $a): bool => $a->status === QuizAttemptStatus::InProgress)->count();
+        $submittedCount = $finished->count();
+        $passedCount = $finished->filter(fn (QuizAttempt $a): bool => (bool) ($a->passed ?? false))->count();
+
+        $scores = $finished->map(fn (QuizAttempt $a): float => (float) ($a->score ?? 0.0));
+        $avgScore = $submittedCount > 0 ? round((float) $scores->avg(), 2) : 0.0;
+        $avgPct = $submittedCount > 0
+            ? round((float) $finished->avg(fn (QuizAttempt $a): float => (float) ($a->percentage ?? 0.0)), 1)
+            : 0.0;
+
+        $sortedFinished = $finished
+            ->sort(function (QuizAttempt $a, QuizAttempt $b): int {
+                $scoreCmp = ((float) ($b->score ?? 0.0)) <=> ((float) ($a->score ?? 0.0));
+                if ($scoreCmp !== 0) {
+                    return $scoreCmp;
+                }
+
+                return $a->time_spent_seconds <=> $b->time_spent_seconds;
+            })
+            ->values();
+
+        /** @var array<int, int> $rankByAttemptId */
+        $rankByAttemptId = [];
+        foreach ($sortedFinished as $idx => $finAttempt) {
+            $rankByAttemptId[$finAttempt->id] = $idx + 1;
+        }
+
+        $cleanSearch = $search !== null && trim($search) !== '' ? strtolower(trim($search)) : null;
+
+        $studentRows = $attempts
+            ->map(function (QuizAttempt $attempt) use ($rankByAttemptId, $totalMarks): array {
+                $student = $attempt->student;
+                $user = $attempt->user;
+                $name = $student !== null
+                    ? $student->full_name
+                    : ($user !== null ? $user->name : (string) __('Student'));
+                $code = $student !== null ? $student->student_code : '—';
+                $isFinished = $attempt->status->isFinished();
+
+                return [
+                    'rank' => $rankByAttemptId[$attempt->id] ?? null,
+                    'attempt_id' => $attempt->id,
+                    'student_id' => $attempt->student_id,
+                    'student_code' => $code,
+                    'student_name' => $name,
+                    'status' => $attempt->status->value,
+                    'status_label' => $attempt->status === QuizAttemptStatus::InProgress
+                        ? (string) __('In Progress')
+                        : ($attempt->status === QuizAttemptStatus::TimedOut ? (string) __('Time Ended') : (string) __('Auto-Marked')),
+                    'score' => (float) ($attempt->score ?? 0.0),
+                    'total_marks' => (float) ($attempt->total_marks ?? $totalMarks),
+                    'percentage' => (float) ($attempt->percentage ?? 0.0),
+                    'passed' => $isFinished && (bool) ($attempt->passed ?? false),
+                    'answered_count' => $attempt->answers->count(),
+                    'correct_count' => $attempt->answers->where('is_correct', true)->count(),
+                    'time_spent_seconds' => (int) $attempt->time_spent_seconds,
+                    'completed_at' => $attempt->completed_at?->toIso8601String(),
+                ];
+            });
+
+        if ($cleanSearch !== null) {
+            $studentRows = $studentRows->filter(function (array $row) use ($cleanSearch): bool {
+                return str_contains(strtolower($row['student_name']), $cleanSearch)
+                    || str_contains(strtolower($row['student_code']), $cleanSearch);
+            });
+        }
+
+        $studentRows = $studentRows
+            ->sort(function (array $a, array $b): int {
+                if ($a['rank'] !== null && $b['rank'] !== null) {
+                    return $a['rank'] <=> $b['rank'];
+                }
+                if ($a['rank'] !== null) {
+                    return -1;
+                }
+                if ($b['rank'] !== null) {
+                    return 1;
+                }
+
+                return strcmp($a['student_name'], $b['student_name']);
+            })
+            ->values();
+
+        $finishedIds = $finished->pluck('id')->all();
+        $allAnswersByQuestion = $attempts
+            ->flatMap(fn (QuizAttempt $a) => $a->answers)
+            ->groupBy('question_id');
+
+        $questionRows = collect();
+        if ($quiz !== null) {
+            foreach ($quiz->quizQuestions->sortBy('order_position') as $qq) {
+                $question = $qq->question;
+                if ($question === null) {
+                    continue;
+                }
+
+                /** @var Collection<int, QuizAttemptAnswer> $qAnswers */
+                $qAnswers = $allAnswersByQuestion->get($question->id, collect());
+                $gradedAnswers = $qAnswers->filter(
+                    fn (QuizAttemptAnswer $ans): bool => in_array($ans->quiz_attempt_id, $finishedIds, true),
+                );
+
+                $gradedCount = $gradedAnswers->count();
+                $correctCount = $gradedAnswers->where('is_correct', true)->count();
+                $incorrectCount = max(0, $gradedCount - $correctCount);
+                $accuracy = $gradedCount > 0 ? round(($correctCount / $gradedCount) * 100, 1) : 0.0;
+
+                $liveAnswersCount = $qAnswers->count();
+                $optionsDist = [];
+                foreach ($question->options->sortBy('order_position') as $opt) {
+                    $chosen = 0;
+                    foreach ($qAnswers as $ans) {
+                        if ($ans->selected_option_id === $opt->id) {
+                            $chosen++;
+                        } elseif (is_array($ans->selected_option_ids) && in_array($opt->id, $ans->selected_option_ids, true)) {
+                            $chosen++;
+                        }
+                    }
+
+                    $optionsDist[] = [
+                        'option_id' => $opt->id,
+                        'option_text' => $opt->option_text ?? 'Option #'.$opt->id,
+                        'is_correct' => (bool) $opt->is_correct,
+                        'chosen_count' => $chosen,
+                        'percentage' => $liveAnswersCount > 0 ? round(($chosen / $liveAnswersCount) * 100, 1) : 0.0,
+                    ];
+                }
+
+                $questionRows->push([
+                    'order_position' => (int) $qq->order_position,
+                    'question_id' => $question->id,
+                    'title' => (string) $question->title,
+                    'question_text' => (string) $question->question_text,
+                    'type_label' => $question->type->label(),
+                    'max_marks' => $qq->getEffectiveMarks(),
+                    'live_answers_count' => $liveAnswersCount,
+                    'graded_responses_count' => $gradedCount,
+                    'correct_count' => $correctCount,
+                    'incorrect_count' => $incorrectCount,
+                    'accuracy_percentage' => $accuracy,
+                    'options_distribution' => $optionsDist,
+                ]);
+            }
+        }
+
+        return [
+            'summary' => [
+                'joined_count' => $attempts->count(),
+                'in_progress_count' => $inProgressCount,
+                'submitted_count' => $submittedCount,
+                'passed_count' => $passedCount,
+                'pass_rate' => $submittedCount > 0 ? round(($passedCount / $submittedCount) * 100, 1) : 0.0,
+                'average_score' => $avgScore,
+                'average_percentage' => $avgPct,
+                'highest_score' => $submittedCount > 0 ? round((float) ($scores->max() ?? 0.0), 2) : 0.0,
+                'lowest_score' => $submittedCount > 0 ? round((float) ($scores->min() ?? 0.0), 2) : 0.0,
+                'total_marks' => $totalMarks,
+            ],
+            'student_results' => $studentRows,
+            'question_breakdown' => $questionRows,
+        ];
+    }
+
+    /**
+     * Export instant auto-marked live quiz run results as UTF-8 BOM CSV (§7.8, §13).
+     */
+    public function exportRunResultsCsv(LiveQuizRun $run): StreamedResponse
+    {
+        $results = $this->getRunResultsSummary($run);
+        $filename = 'live-quiz-'.$run->join_code.'-results.csv';
+
+        return response()->streamDownload(function () use ($results): void {
+            $handle = fopen('php://output', 'w');
+            if ($handle === false) {
+                return;
+            }
+
+            fwrite($handle, "\xEF\xBB\xBF");
+            fputcsv($handle, [
+                'Rank',
+                'Student Code',
+                'Student Name',
+                'Status',
+                'Score',
+                'Total Marks',
+                'Percentage',
+                'Result',
+                'Correct Answers',
+                'Time Spent (s)',
+                'Submitted At',
+            ]);
+
+            foreach ($results['student_results'] as $row) {
+                fputcsv($handle, [
+                    $row['rank'] !== null ? (string) $row['rank'] : '—',
+                    $row['student_code'],
+                    $row['student_name'],
+                    $row['status_label'],
+                    number_format($row['score'], 2),
+                    number_format($row['total_marks'], 2),
+                    number_format($row['percentage'], 1).'%',
+                    $row['status'] === QuizAttemptStatus::InProgress->value
+                        ? 'In Progress'
+                        : ($row['passed'] ? 'Passed' : 'Needs Review'),
+                    (string) $row['correct_count'],
+                    (string) $row['time_spent_seconds'],
+                    $row['completed_at'] ?? '—',
+                ]);
+            }
+
+            fclose($handle);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
     }
 
     /**

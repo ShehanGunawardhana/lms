@@ -16,6 +16,7 @@ use App\Support\Scopes\InstitutionScope;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 #[Layout('layouts.app')]
@@ -30,6 +31,10 @@ class LiveQuizConsole extends Component
     public int $durationMinutes = 10;
 
     public bool $requireCheckin = true;
+
+    public string $resultsTab = 'leaderboard';
+
+    public string $resultsSearch = '';
 
     public string $errorMessage = '';
 
@@ -269,6 +274,24 @@ class LiveQuizConsole extends Component
         $this->activeRunId = null;
     }
 
+    public function setResultsTab(string $tab): void
+    {
+        if (in_array($tab, ['leaderboard', 'questions'], true)) {
+            $this->resultsTab = $tab;
+        }
+    }
+
+    public function exportResultsCsv(LiveQuizRunService $service): ?StreamedResponse
+    {
+        $user = $this->requireAuthorizedUser();
+        $run = $this->loadActiveRun($user);
+        if ($run === null) {
+            return null;
+        }
+
+        return $service->exportRunResultsCsv($run);
+    }
+
     public function render(LiveQuizRunService $service): View
     {
         $user = $this->requireAuthorizedUser();
@@ -300,6 +323,7 @@ class LiveQuizConsole extends Component
         $sessions = $sessionsQuery->limit(25)->get();
 
         $metrics = $activeRun !== null ? $service->getRunMetrics($activeRun) : null;
+        $runResults = $activeRun !== null ? $service->getRunResultsSummary($activeRun, $this->resultsSearch) : null;
 
         $recentRuns = LiveQuizRun::withoutGlobalScope(InstitutionScope::class)
             ->with(['classSession', 'startedBy'])
@@ -320,6 +344,7 @@ class LiveQuizConsole extends Component
             'quiz' => $quiz,
             'activeRun' => $activeRun,
             'metrics' => $metrics,
+            'runResults' => $runResults,
             'sessions' => $sessions,
             'recentRuns' => $recentRuns,
             'quizQuestions' => $quizQuestions,
