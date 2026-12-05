@@ -14,6 +14,7 @@ enum QuestionType: string
     case FillInTheBlank = 'fill_in_the_blank';
     case Ordering = 'ordering';
     case ShortAnswer = 'short_answer';
+    case FileUpload = 'file_upload';
 
     public function label(): string
     {
@@ -26,6 +27,7 @@ enum QuestionType: string
             self::FillInTheBlank => 'Fill in the Blank',
             self::Ordering => 'Ordering',
             self::ShortAnswer => 'Short Answer',
+            self::FileUpload => 'File Upload Answer',
         };
     }
 
@@ -40,12 +42,13 @@ enum QuestionType: string
             self::FillInTheBlank => 'Type in the missing word(s), auto-marked against accepted answers.',
             self::Ordering => 'Arrange a list of items into the correct sequence.',
             self::ShortAnswer => 'Write an open-ended response marked manually by a teacher.',
+            self::FileUpload => 'Upload handwritten solutions, diagrams, PDF, or image files marked manually by a teacher.',
         };
     }
 
     public function isAutoMarked(): bool
     {
-        return $this !== self::ShortAnswer;
+        return ! in_array($this, [self::ShortAnswer, self::FileUpload], true);
     }
 
     public function badgeClass(): string
@@ -59,6 +62,7 @@ enum QuestionType: string
             self::FillInTheBlank => 'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300 border-teal-200 dark:border-teal-800',
             self::Ordering => 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/40 dark:text-cyan-300 border-cyan-200 dark:border-cyan-800',
             self::ShortAnswer => 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300 border-rose-200 dark:border-rose-800',
+            self::FileUpload => 'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300 border-orange-200 dark:border-orange-800',
         };
     }
 
@@ -73,6 +77,7 @@ enum QuestionType: string
             self::FillInTheBlank => 'edit-note',
             self::Ordering => 'sort',
             self::ShortAnswer => 'notes',
+            self::FileUpload => 'upload-file',
         };
     }
 }

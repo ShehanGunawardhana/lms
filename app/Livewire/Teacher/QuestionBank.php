@@ -293,6 +293,7 @@ class QuestionBank extends Component
                 break;
 
             case QuestionType::ShortAnswer->value:
+            case QuestionType::FileUpload->value:
                 $this->options = [
                     ['sample_answer' => '', 'feedback' => ''],
                 ];
@@ -538,6 +539,7 @@ class QuestionBank extends Component
                 break;
 
             case QuestionType::ShortAnswer->value:
+            case QuestionType::FileUpload->value:
                 $first = $question->options->first();
                 $this->options[] = [
                     'id' => $first?->id,
@@ -785,6 +787,7 @@ class QuestionBank extends Component
                 break;
 
             case QuestionType::ShortAnswer->value:
+            case QuestionType::FileUpload->value:
                 // Optional rubric/sample answer
                 break;
         }
@@ -919,6 +922,7 @@ class QuestionBank extends Component
                 break;
 
             case QuestionType::ShortAnswer->value:
+            case QuestionType::FileUpload->value:
                 $first = $this->options[0] ?? [];
                 QuestionOption::create([
                     'question_id' => $question->id,

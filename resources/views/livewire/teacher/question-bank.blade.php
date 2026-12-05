@@ -931,11 +931,13 @@
                                         @endforeach
                                     </div>
 
-                                <!-- TYPE 8: Short Answer -->
-                                @elseif ($type === \App\Enums\QuestionType::ShortAnswer->value)
+                                <!-- TYPE 8 & 9: Short Answer / File Upload Answer -->
+                                @elseif (in_array($type, [\App\Enums\QuestionType::ShortAnswer->value, \App\Enums\QuestionType::FileUpload->value], true))
                                     <div class="space-y-3 bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700">
                                         <p class="text-xs text-slate-500 dark:text-slate-400">
-                                            {{ __('Short answer questions are routed to the manual grading queue. Provide a sample answer and grading rubric notes for the marker:') }}
+                                            {{ $type === \App\Enums\QuestionType::FileUpload->value
+                                                ? __('File upload questions let students upload PDF, JPG, PNG, or ZIP solutions and are routed to the manual grading queue (§7.8). Provide rubric guidance below:')
+                                                : __('Short answer questions are routed to the manual grading queue. Provide a sample answer and grading rubric notes for the marker:') }}
                                         </p>
                                         <div>
                                             <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">

@@ -147,7 +147,7 @@
                         class="w-full rounded-xl border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-700 text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 py-2 shadow-sm focus:border-primary-500 focus:ring-primary-500">
                     <option value="">{{ __('All Classes') }}</option>
                     @foreach ($classes as $c)
-                        <option value="{{ $c->id }}">{{ $c->name }}</option>
+                        <option value="{{ $c->id }}">{{ $c->title }}</option>
                     @endforeach
                 </select>
             </div>
@@ -196,8 +196,13 @@
                                 <div class="font-semibold text-xs text-zinc-800 dark:text-zinc-200 truncate">
                                     {{ $ans->question?->title ?: __('Question') }}
                                 </div>
+                                @if ($ans->fileAsset)
+                                    <div class="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                                        <span>📎 {{ $ans->fileAsset->original_name }}</span>
+                                    </div>
+                                @endif
                                 <p class="text-xs text-zinc-600 dark:text-zinc-300 line-clamp-2 mt-0.5">
-                                    {{ $ans->text_answer ?: __('No response text provided.') }}
+                                    {{ $ans->text_answer ?: ($ans->fileAsset ? __('File submission attached') : __('No response text provided.')) }}
                                 </p>
                             </td>
 
@@ -294,12 +299,29 @@
                 </div>
 
                 {{-- Student Response Display --}}
-                <div class="space-y-1.5">
+                <div class="space-y-2">
                     <label class="block text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         {{ __('Student Response:') }}
                     </label>
+                    @if ($activeAnswer->fileAsset)
+                        <div class="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border border-amber-200 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800">
+                            <div>
+                                <div class="text-xs font-bold text-amber-900 dark:text-amber-200">📎 {{ $activeAnswer->fileAsset->original_name }}</div>
+                                <div class="text-[11px] text-amber-700 dark:text-amber-300 uppercase">
+                                    {{ $activeAnswer->fileAsset->extension }} · {{ number_format(max(1, (int) round($activeAnswer->fileAsset->size / 1024))) }} KB
+                                </div>
+                            </div>
+                            @if ($activeAnswer->getFileDownloadUrl())
+                                <a href="{{ $activeAnswer->getFileDownloadUrl() }}"
+                                   target="_blank"
+                                   class="px-3.5 py-1.5 rounded-lg bg-white dark:bg-zinc-800 border border-amber-300 text-xs font-bold text-amber-900 dark:text-amber-200 hover:bg-amber-100">
+                                    {{ __('Download Student File') }}
+                                </a>
+                            @endif
+                        </div>
+                    @endif
                     <div class="p-4 rounded-xl border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 leading-relaxed whitespace-pre-wrap font-sans min-h-[90px]">
-                        {{ $activeAnswer->text_answer ?: __('No response text submitted.') }}
+                        {{ $activeAnswer->text_answer ?: ($activeAnswer->fileAsset ? __('File submission attached above.') : __('No response text submitted.')) }}
                     </div>
                 </div>
 

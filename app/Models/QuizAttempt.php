@@ -197,14 +197,28 @@ class QuizAttempt extends Model
         }
 
         $this->loadMissing('quiz');
-        if (! $this->quiz || ! $this->quiz->time_limit_minutes || $this->quiz->isNursery()) {
+        if (! $this->quiz || $this->quiz->isNursery()) {
             return null;
+        }
+
+        $windowRemaining = null;
+        if ($this->quiz->ends_at !== null) {
+            $windowRemaining = now()->gte($this->quiz->ends_at)
+                ? 0
+                : (int) now()->diffInSeconds($this->quiz->ends_at);
+        }
+
+        if (! $this->quiz->time_limit_minutes) {
+            return $windowRemaining;
         }
 
         $totalLimitSeconds = $this->quiz->time_limit_minutes * 60;
         $elapsedSeconds = now()->diffInSeconds($this->started_at);
+        $limitRemaining = (int) max(0, $totalLimitSeconds - $elapsedSeconds);
 
-        return (int) max(0, $totalLimitSeconds - $elapsedSeconds);
+        return $windowRemaining !== null
+            ? min($limitRemaining, $windowRemaining)
+            : $limitRemaining;
     }
 
     public function hasTimeExpired(): bool
@@ -259,14 +273,14 @@ class QuizAttempt extends Model
         }
 
         return $this->answers()->whereNull('marks_awarded')->whereHas('question', function ($q) {
-            $q->where('type', QuestionType::ShortAnswer->value);
+            $q->whereIn('type', [QuestionType::ShortAnswer->value, QuestionType::FileUpload->value]);
         })->exists();
     }
 
     public function pendingManualGradingCount(): int
     {
         return $this->answers()->whereNull('marks_awarded')->whereHas('question', function ($q) {
-            $q->where('type', QuestionType::ShortAnswer->value);
+            $q->whereIn('type', [QuestionType::ShortAnswer->value, QuestionType::FileUpload->value]);
         })->count();
     }
 

@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\URL;
 
 /**
  * @property int $id
@@ -17,6 +18,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $selected_option_id
  * @property array<int, int>|null $selected_option_ids
  * @property string|null $text_answer
+ * @property int|null $file_asset_id
  * @property array<int, int>|null $ordering_answer
  * @property array<int|string, mixed>|null $matching_answer
  * @property float|null $marks_awarded
@@ -30,6 +32,7 @@ use Illuminate\Support\Carbon;
  * @property-read QuizAttempt|null $attempt
  * @property-read Question|null $question
  * @property-read QuestionOption|null $selectedOption
+ * @property-read FileAsset|null $fileAsset
  * @property-read User|null $grader
  */
 class QuizAttemptAnswer extends Model
@@ -42,6 +45,7 @@ class QuizAttemptAnswer extends Model
         'selected_option_id',
         'selected_option_ids',
         'text_answer',
+        'file_asset_id',
         'ordering_answer',
         'matching_answer',
         'marks_awarded',
@@ -60,6 +64,7 @@ class QuizAttemptAnswer extends Model
         return [
             'selected_option_id' => 'integer',
             'selected_option_ids' => 'array',
+            'file_asset_id' => 'integer',
             'ordering_answer' => 'array',
             'matching_answer' => 'array',
             'marks_awarded' => 'float',
@@ -102,13 +107,38 @@ class QuizAttemptAnswer extends Model
         return $this->belongsTo(User::class, 'graded_by');
     }
 
+    /**
+     * @return BelongsTo<FileAsset, $this>
+     */
+    public function fileAsset(): BelongsTo
+    {
+        return $this->belongsTo(FileAsset::class, 'file_asset_id');
+    }
+
+    public function getFileDownloadUrl(): ?string
+    {
+        $asset = $this->fileAsset;
+        if ($asset === null) {
+            return null;
+        }
+
+        return URL::temporarySignedRoute('files.download', now()->addMinutes(30), [
+            'uuid' => $asset->uuid,
+        ]);
+    }
+
     public function isPendingManualGrading(): bool
     {
-        return $this->question?->type === QuestionType::ShortAnswer && $this->marks_awarded === null;
+        return in_array($this->question?->type, [QuestionType::ShortAnswer, QuestionType::FileUpload], true)
+            && $this->marks_awarded === null;
     }
 
     public function isAnswered(): bool
     {
+        if ($this->file_asset_id !== null) {
+            return true;
+        }
+
         if ($this->selected_option_id !== null) {
             return true;
         }

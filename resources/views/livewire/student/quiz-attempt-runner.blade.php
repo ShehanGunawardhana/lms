@@ -867,6 +867,75 @@
                                             </button>
                                         </div>
                                     </div>
+
+                                {{-- 9. File Upload Answer (§7.8, T-12.4 Online Papers) --}}
+                                @elseif ($currentQuestion->type === \App\Enums\QuestionType::FileUpload)
+                                    <div class="space-y-4">
+                                        <div class="rounded-xl border border-dashed border-zinc-300 dark:border-zinc-600 bg-zinc-50 dark:bg-zinc-900/40 p-5 space-y-3">
+                                            <label for="paper-file-upload" class="block text-xs font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-300">
+                                                {{ __('Upload Written Work / Solution File (PDF, JPG, PNG, ZIP · max 50 MB)') }}
+                                            </label>
+
+                                            @if ($uploadedFileAssetId !== null && $uploadedFileName !== null)
+                                                <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 dark:bg-emerald-950/30 dark:border-emerald-800 px-4 py-3">
+                                                    <div class="text-xs sm:text-sm font-semibold text-emerald-900 dark:text-emerald-200">
+                                                        📎 {{ $uploadedFileName }}
+                                                    </div>
+                                                    <div class="flex items-center gap-2">
+                                                        @if ($uploadedFileDownloadUrl)
+                                                            <a href="{{ $uploadedFileDownloadUrl }}"
+                                                               target="_blank"
+                                                               class="px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-800 border border-emerald-300 text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100">
+                                                                {{ __('Download') }}
+                                                            </a>
+                                                        @endif
+                                                        <button type="button"
+                                                                wire:click="removeFileAnswer"
+                                                                class="px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700 hover:bg-rose-100">
+                                                            {{ __('Remove') }}
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            @endif
+
+                                            <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+                                                <input id="paper-file-upload"
+                                                       type="file"
+                                                       wire:model="answerFileUpload"
+                                                       accept=".pdf,.jpg,.jpeg,.png,.zip"
+                                                       class="block w-full text-xs text-zinc-600 dark:text-zinc-300 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-primary-50 file:text-primary-700 hover:file:bg-primary-100" />
+                                                <button type="button"
+                                                        wire:click="saveFileAnswer"
+                                                        wire:loading.attr="disabled"
+                                                        class="px-4 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold shrink-0 transition cursor-pointer">
+                                                    {{ __('Upload Answer File') }}
+                                                </button>
+                                            </div>
+
+                                            <div wire:loading wire:target="answerFileUpload,saveFileAnswer" class="text-xs font-medium text-primary-600">
+                                                {{ __('Uploading & verifying file signature...') }}
+                                            </div>
+                                            @error('answerFileUpload') <span class="text-xs text-rose-600 block">{{ $message }}</span> @enderror
+                                        </div>
+
+                                        <div class="space-y-2">
+                                            <label for="file-answer-notes" class="block text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+                                                {{ __('Optional Working Notes for Marker:') }}
+                                            </label>
+                                            <textarea id="file-answer-notes"
+                                                      rows="3"
+                                                      wire:model.blur="textAnswer"
+                                                      placeholder="{{ __('Optional notes or final answer summary...') }}"
+                                                      class="block w-full rounded-xl border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-700 px-4 py-2.5 text-zinc-900 dark:text-zinc-100 text-sm"></textarea>
+                                            <div class="flex justify-end">
+                                                <button type="button"
+                                                        wire:click="saveTextAnswer"
+                                                        class="px-3.5 py-1.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-700 dark:hover:bg-zinc-600 text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+                                                    {{ __('Save Notes') }}
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
                                 @endif
                             </div>
 
@@ -1237,10 +1306,25 @@
                                             <strong class="text-zinc-600 dark:text-zinc-400">{{ __('Your Selection(s):') }}</strong>
                                             <span class="font-medium text-zinc-900 dark:text-zinc-100">{{ $selectedOpts }}</span>
                                         </div>
-                                    @elseif ($ans && $ans->text_answer)
-                                        <div>
-                                            <strong class="text-zinc-600 dark:text-zinc-400">{{ __('Your Answer:') }}</strong>
-                                            <span class="font-medium text-zinc-900 dark:text-zinc-100">{{ $ans->text_answer }}</span>
+                                    @elseif ($ans && ($ans->file_asset_id || $ans->text_answer))
+                                        <div class="space-y-1.5">
+                                            @if ($ans->fileAsset)
+                                                <div class="flex flex-wrap items-center gap-2">
+                                                    <strong class="text-zinc-600 dark:text-zinc-400">{{ __('Uploaded File:') }}</strong>
+                                                    <span class="font-medium text-zinc-900 dark:text-zinc-100">📎 {{ $ans->fileAsset->original_name }}</span>
+                                                    @if ($ans->getFileDownloadUrl())
+                                                        <a href="{{ $ans->getFileDownloadUrl() }}" target="_blank" class="text-primary-600 hover:underline font-semibold">
+                                                            {{ __('Download') }}
+                                                        </a>
+                                                    @endif
+                                                </div>
+                                            @endif
+                                            @if ($ans->text_answer)
+                                                <div>
+                                                    <strong class="text-zinc-600 dark:text-zinc-400">{{ __('Your Answer:') }}</strong>
+                                                    <span class="font-medium text-zinc-900 dark:text-zinc-100">{{ $ans->text_answer }}</span>
+                                                </div>
+                                            @endif
                                         </div>
                                     @else
                                         <div class="text-zinc-400 italic">

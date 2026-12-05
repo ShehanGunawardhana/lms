@@ -7,6 +7,7 @@ namespace App\Livewire\Student;
 use App\Enums\QuestionType;
 use App\Enums\QuizAttemptStatus;
 use App\Enums\RoleName;
+use App\Exceptions\FileUploadException;
 use App\Models\Guardian;
 use App\Models\LearningMaterial;
 use App\Models\Question;
@@ -16,6 +17,7 @@ use App\Models\QuizAttempt;
 use App\Models\QuizAttemptAnswer;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\FileService;
 use App\Services\MaterialAccessService;
 use App\Support\Scopes\InstitutionScope;
 use Illuminate\Contracts\View\View;
@@ -23,11 +25,13 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 #[Layout('layouts.app')]
 class QuizAttemptRunner extends Component
 {
     use AuthorizesRequests;
+    use WithFileUploads;
 
     public Quiz $quiz;
 
@@ -54,6 +58,14 @@ class QuizAttemptRunner extends Component
     public array $selectedOptionIds = [];
 
     public string $textAnswer = '';
+
+    public mixed $answerFileUpload = null;
+
+    public ?int $uploadedFileAssetId = null;
+
+    public ?string $uploadedFileName = null;
+
+    public ?string $uploadedFileDownloadUrl = null;
 
     /**
      * @var array<int, int>
@@ -428,14 +440,20 @@ class QuizAttemptRunner extends Component
             return;
         }
 
-        $answer = QuizAttemptAnswer::where('quiz_attempt_id', $this->attempt->id)
+        $answer = QuizAttemptAnswer::with('fileAsset')
+            ->where('quiz_attempt_id', $this->attempt->id)
             ->where('question_id', $this->currentQuestion->id)
             ->first();
+
+        $this->answerFileUpload = null;
 
         if ($answer) {
             $this->selectedOptionId = $answer->selected_option_id;
             $this->selectedOptionIds = (array) ($answer->selected_option_ids ?? []);
             $this->textAnswer = (string) ($answer->text_answer ?? '');
+            $this->uploadedFileAssetId = $answer->file_asset_id;
+            $this->uploadedFileName = $answer->fileAsset?->original_name;
+            $this->uploadedFileDownloadUrl = $answer->getFileDownloadUrl();
             $this->orderingAnswer = (array) ($answer->ordering_answer ?? []);
             $this->isFlagged = (bool) $answer->is_flagged;
 
@@ -459,6 +477,9 @@ class QuizAttemptRunner extends Component
             $this->selectedOptionId = null;
             $this->selectedOptionIds = [];
             $this->textAnswer = '';
+            $this->uploadedFileAssetId = null;
+            $this->uploadedFileName = null;
+            $this->uploadedFileDownloadUrl = null;
             $this->orderingAnswer = $this->currentQuestion->type === QuestionType::Ordering
                 ? $this->getOrderedOptionIds($this->currentQuestion)
                 : [];
@@ -607,6 +628,99 @@ class QuizAttemptRunner extends Component
 
         $answer->text_answer = $this->textAnswer;
         $answer->save();
+    }
+
+    /**
+     * Save file-upload answer for Online Papers via FileService (§7.8, §10, T-12.4).
+     */
+    public function saveFileAnswer(FileService $fileService): void
+    {
+        $this->errorMessage = '';
+
+        if (! $this->attempt || ! $this->attempt->isInProgress() || ! $this->currentQuestion) {
+            return;
+        }
+
+        if ($this->attempt->hasTimeExpired()) {
+            $this->autoSubmitTimedOut();
+
+            return;
+        }
+
+        if ($this->answerFileUpload === null) {
+            $this->errorMessage = __('Please choose a file to upload first.');
+
+            return;
+        }
+
+        $this->validate([
+            'answerFileUpload' => ['file', 'max:51200'],
+        ]);
+
+        /** @var User $user */
+        $user = auth()->user();
+
+        try {
+            $asset = $fileService->store(
+                $this->answerFileUpload,
+                'quiz_answer_upload',
+                ['pdf', 'jpg', 'jpeg', 'png', 'zip'],
+                $user,
+            );
+        } catch (FileUploadException $e) {
+            $this->errorMessage = $e->getMessage();
+
+            return;
+        }
+
+        $answer = QuizAttemptAnswer::firstOrNew([
+            'quiz_attempt_id' => $this->attempt->id,
+            'question_id' => $this->currentQuestion->id,
+        ]);
+
+        $answer->file_asset_id = $asset->id;
+        if (trim($this->textAnswer) !== '') {
+            $answer->text_answer = $this->textAnswer;
+        }
+        $answer->save();
+
+        $answer->setRelation('fileAsset', $asset);
+        $this->uploadedFileAssetId = $asset->id;
+        $this->uploadedFileName = $asset->original_name;
+        $this->uploadedFileDownloadUrl = $answer->getFileDownloadUrl();
+        $this->answerFileUpload = null;
+        $this->attempt = $this->attempt->fresh(['answers.question.options', 'answers.fileAsset', 'quiz', 'student']);
+        $this->successMessage = __('Answer file uploaded successfully.');
+    }
+
+    /**
+     * Remove the currently attached answer file before final submission.
+     */
+    public function removeFileAnswer(): void
+    {
+        if (! $this->attempt || ! $this->attempt->isInProgress() || ! $this->currentQuestion) {
+            return;
+        }
+
+        if ($this->attempt->hasTimeExpired()) {
+            $this->autoSubmitTimedOut();
+
+            return;
+        }
+
+        $answer = QuizAttemptAnswer::where('quiz_attempt_id', $this->attempt->id)
+            ->where('question_id', $this->currentQuestion->id)
+            ->first();
+
+        if ($answer !== null) {
+            $answer->file_asset_id = null;
+            $answer->save();
+        }
+
+        $this->uploadedFileAssetId = null;
+        $this->uploadedFileName = null;
+        $this->uploadedFileDownloadUrl = null;
+        $this->attempt = $this->attempt->fresh(['answers.question.options', 'answers.fileAsset', 'quiz', 'student']);
     }
 
     /**
@@ -837,7 +951,7 @@ class QuizAttemptRunner extends Component
         }
 
         $this->attempt->finalizeAttempt($isTimedOut);
-        $this->attempt = $this->attempt->fresh(['answers.question.options', 'quiz', 'student']);
+        $this->attempt = $this->attempt->fresh(['answers.question.options', 'answers.fileAsset', 'quiz', 'student']);
         $this->showFinishModal = false;
 
         $this->successMessage = $this->quiz->isNursery()
@@ -855,7 +969,7 @@ class QuizAttemptRunner extends Component
         }
 
         $this->attempt->finalizeAttempt(true);
-        $this->attempt = $this->attempt->fresh(['answers.question.options', 'quiz']);
+        $this->attempt = $this->attempt->fresh(['answers.question.options', 'answers.fileAsset', 'quiz']);
         $this->showFinishModal = false;
 
         $this->errorMessage = __('Time has expired! Your attempt was automatically submitted.');

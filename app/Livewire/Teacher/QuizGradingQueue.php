@@ -98,7 +98,7 @@ class QuizGradingQueue extends Component
         $user = auth()->user();
         $institutionId = $user ? $user->institution_id : (current_institution_id() ?? 1);
 
-        $answer = QuizAttemptAnswer::with(['attempt.user', 'attempt.quiz.quizQuestions', 'question'])
+        $answer = QuizAttemptAnswer::with(['attempt.user', 'attempt.quiz.quizQuestions', 'question', 'grader', 'fileAsset'])
             ->whereHas('attempt', fn ($q) => $q->where('institution_id', $institutionId))
             ->findOrFail($answerId);
 
@@ -182,15 +182,15 @@ class QuizGradingQueue extends Component
         $gradedCount = $grader->getManualGradingQueueQuery($institutionId, null, null, 'graded')->count();
         $totalCount = $pendingCount + $gradedCount;
 
-        // Quizzes with short answer questions or completed attempts
+        // Quizzes with manual-graded questions (short answer & file upload)
         $quizzes = Quiz::where('institution_id', $institutionId)
-            ->whereHas('questions', fn ($q) => $q->where('type', QuestionType::ShortAnswer))
+            ->whereHas('questions', fn ($q) => $q->whereIn('type', [QuestionType::ShortAnswer->value, QuestionType::FileUpload->value]))
             ->orderBy('title')
             ->get(['id', 'title', 'code']);
 
         $classes = SchoolClass::where('institution_id', $institutionId)
-            ->orderBy('name')
-            ->get(['id', 'name']);
+            ->orderBy('title')
+            ->get(['id', 'title']);
 
         // Query queue answers
         $query = $grader->getManualGradingQueueQuery(
@@ -198,7 +198,7 @@ class QuizGradingQueue extends Component
             $this->selectedQuizId,
             $this->selectedClassId,
             $this->statusFilter
-        )->with(['attempt.user', 'attempt.quiz', 'question', 'grader']);
+        )->with(['attempt.user', 'attempt.quiz', 'question', 'grader', 'fileAsset']);
 
         if (trim($this->search) !== '') {
             $search = '%'.trim($this->search).'%';

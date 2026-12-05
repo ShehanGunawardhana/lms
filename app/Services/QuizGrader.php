@@ -6,7 +6,6 @@ namespace App\Services;
 
 use App\Enums\QuestionType;
 use App\Enums\QuizAttemptStatus;
-use App\Models\Question;
 use App\Models\QuizAttempt;
 use App\Models\QuizAttemptAnswer;
 use App\Models\QuizQuestion;
@@ -52,8 +51,8 @@ class QuizGrader
 
             $qq = $quizQuestionsMap[$question->id] ?? null;
 
-            // Short Answer / Subjective questions are routed to manual review queue
-            if ($question->type === QuestionType::ShortAnswer) {
+            // Short Answer & File Upload questions are routed to manual review queue (§7.8)
+            if (in_array($question->type, [QuestionType::ShortAnswer, QuestionType::FileUpload], true)) {
                 if ($ans->marks_awarded === null) {
                     $ans->is_correct = null;
                     $ans->save();
@@ -190,7 +189,8 @@ class QuizGrader
                 break;
 
             case QuestionType::ShortAnswer:
-                // Subjective question handled in manual queue
+            case QuestionType::FileUpload:
+                // Subjective & file-upload answers are handled in manual queue
                 return;
 
             default:
@@ -326,7 +326,7 @@ class QuizGrader
                 }
             })
             ->whereHas('question', function (Builder $q) {
-                $q->where('type', QuestionType::ShortAnswer);
+                $q->whereIn('type', [QuestionType::ShortAnswer->value, QuestionType::FileUpload->value]);
             });
 
         if ($status === 'pending') {
