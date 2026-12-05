@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Enums\RoleName;
+use App\Models\ChatMessage;
 use App\Models\FileAsset;
 use App\Models\LearningMaterial;
 use App\Models\Payment;
@@ -36,6 +37,25 @@ class FileAssetPolicy extends BasePolicy
 
             // Nursery ActivityMaterial and unlinked institutional material assets are readable within the same institution
             return true;
+        }
+
+        // 0b. Private chat attachments may only be viewed by participants of the thread or `chat.audit` holders (§11, §14)
+        if ($fileAsset->purpose === 'chat_attachment') {
+            if ($user->can('chat.audit')) {
+                return true;
+            }
+
+            $chatMessage = ChatMessage::withoutGlobalScope(InstitutionScope::class)
+                ->with('thread.student')
+                ->where('institution_id', $fileAsset->institution_id)
+                ->where('file_id', $fileAsset->id)
+                ->first();
+
+            if ($chatMessage !== null && $chatMessage->thread !== null) {
+                return $chatMessage->thread->isParticipant($user);
+            }
+
+            return $fileAsset->uploaded_by && (int) $user->id === (int) $fileAsset->uploaded_by;
         }
 
         // 1. The original uploader can always download their file
