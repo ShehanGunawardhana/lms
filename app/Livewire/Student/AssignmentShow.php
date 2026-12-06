@@ -63,6 +63,7 @@ class AssignmentShow extends Component
         }
 
         $this->assignment = $assignment;
+        $this->authorize('view', $this->assignment);
 
         /** @var User $user */
         $user = auth()->user();
@@ -107,6 +108,10 @@ class AssignmentShow extends Component
                 abort(403, __('None of your children are enrolled in this assignment\'s class.'));
             }
 
+            if ($student && ! $children->contains('id', $student)) {
+                abort(403, __('You are not authorized to access this student\'s assignment.'));
+            }
+
             if ($student && $children->contains('id', $student)) {
                 $this->selectedStudentId = $student;
             } else {
@@ -137,13 +142,23 @@ class AssignmentShow extends Component
         /** @var User $user */
         $user = auth()->user();
 
-        if ($user->hasRole(RoleName::Parent->value)) {
+        if ($user->hasAnyRole([RoleName::SuperAdmin->value, RoleName::Admin->value, RoleName::Teacher->value])) {
+            $this->authorize('view', $this->assignment);
+            $this->selectedStudentId = $studentId;
+        } elseif ($user->hasRole(RoleName::Parent->value)) {
             $guardian = Guardian::where('user_id', $user->id)->first();
-            $hasChild = $guardian && $guardian->students()->where('students.id', $studentId)->exists();
-            if ($hasChild) {
-                $this->selectedStudentId = $studentId;
-            }
+            $hasChild = $guardian && $guardian->students()
+                ->where('students.id', $studentId)
+                ->whereHas('classes', fn ($q) => $q->where('school_classes.id', $this->assignment->class_id)->where('enrollments.status', 'active'))
+                ->exists();
+            abort_unless($hasChild, 403, __('You are not authorized to view this student\'s assignment.'));
+            $this->selectedStudentId = $studentId;
         } else {
+            $ownStudent = Student::where('institution_id', $this->assignment->institution_id)
+                ->where('user_id', $user->id)
+                ->where('id', $studentId)
+                ->exists();
+            abort_unless($ownStudent, 403, __('You are not authorized to view another student\'s assignment.'));
             $this->selectedStudentId = $studentId;
         }
     }

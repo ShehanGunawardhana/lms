@@ -46,7 +46,7 @@ class ActivityPolicy extends BasePolicy
                 return true;
             }
 
-            return true;
+            return false;
         }
 
         if ($user->hasRole(RoleName::Parent->value)) {

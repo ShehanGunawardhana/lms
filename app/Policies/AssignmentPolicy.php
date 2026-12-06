@@ -47,7 +47,7 @@ class AssignmentPolicy extends BasePolicy
                 return true;
             }
 
-            return true;
+            return false;
         }
 
         if ($user->hasRole(RoleName::Student->value)) {

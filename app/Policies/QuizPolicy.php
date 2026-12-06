@@ -120,4 +120,33 @@ class QuizPolicy extends BasePolicy
             RoleName::Teacher->value,
         ]);
     }
+
+    /**
+     * Determine whether the user can view quiz analytics or manually mark quiz responses.
+     */
+    public function viewAnalytics(User $user, Quiz $quiz): bool
+    {
+        if (! $this->belongsToSameInstitution($user, $quiz)) {
+            return false;
+        }
+
+        if ($user->hasAnyRole([RoleName::SuperAdmin->value, RoleName::Admin->value])) {
+            return true;
+        }
+
+        if ($user->hasRole(RoleName::Teacher->value)) {
+            return (int) $quiz->created_by === (int) $user->id
+                || ($quiz->schoolClass !== null && (int) $quiz->schoolClass->teacher_id === (int) $user->id);
+        }
+
+        return false;
+    }
+
+    /**
+     * Determine whether the user can manually mark responses for the quiz.
+     */
+    public function gradeManual(User $user, Quiz $quiz): bool
+    {
+        return $this->viewAnalytics($user, $quiz);
+    }
 }

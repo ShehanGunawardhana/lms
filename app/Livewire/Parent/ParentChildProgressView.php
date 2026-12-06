@@ -71,11 +71,11 @@ class ParentChildProgressView extends Component
         $children = $this->getChildren();
         $child = $children->firstWhere('id', $childId);
 
-        if ($child !== null) {
-            $this->authorize('viewProgress', $child);
-            $this->selectedChildId = $child->id;
-            $this->resetPage();
-        }
+        abort_if($child === null, 403, __('You are not authorized to view this student progress.'));
+
+        $this->authorize('viewProgress', $child);
+        $this->selectedChildId = $child->id;
+        $this->resetPage();
     }
 
     public function setActiveTab(string $tab): void

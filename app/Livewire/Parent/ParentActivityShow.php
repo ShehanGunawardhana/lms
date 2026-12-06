@@ -77,9 +77,13 @@ class ParentActivityShow extends Component
         ]);
 
         $eligibleChildren = $this->eligibleChildren;
+        $requestedChild = $child ?? $this->selectedChildId;
 
-        if ($child !== null && $eligibleChildren->contains('id', $child)) {
-            $this->selectedChildId = $child;
+        if ($requestedChild !== null) {
+            if (! $eligibleChildren->contains('id', $requestedChild)) {
+                abort(403, __('You are not authorized to access this student activity.'));
+            }
+            $this->selectedChildId = $requestedChild;
         } else {
             $this->selectedChildId = $eligibleChildren->first()?->id;
         }
@@ -92,8 +96,17 @@ class ParentActivityShow extends Component
 
     public function selectChild(int $childId): void
     {
-        if ($this->eligibleChildren->contains('id', $childId)) {
-            $this->selectedChildId = $childId;
+        if (! $this->eligibleChildren->contains('id', $childId)) {
+            abort(403, __('You are not authorized to select this student.'));
+        }
+
+        $this->selectedChildId = $childId;
+    }
+
+    private function ensureAuthorizedChildSelected(): void
+    {
+        if ($this->selectedChildId === null || ! $this->eligibleChildren->contains('id', $this->selectedChildId)) {
+            abort(403, __('You are not authorized to access this student submission.'));
         }
     }
 
@@ -137,6 +150,7 @@ class ParentActivityShow extends Component
         ?FileService $fileService = null,
         ?NotificationService $notificationService = null
     ): void {
+        $this->ensureAuthorizedChildSelected();
         $fileService ??= app(FileService::class);
         $notificationService ??= app(NotificationService::class);
 
@@ -254,6 +268,7 @@ class ParentActivityShow extends Component
 
     public function saveNote(): void
     {
+        $this->ensureAuthorizedChildSelected();
         $submission = $this->currentSubmission;
         if (! $submission || ! $submission->canBeModifiedByParent()) {
             abort(403, __('This submission cannot be edited because it is locked or reviewed.'));
@@ -308,6 +323,7 @@ class ParentActivityShow extends Component
         ?FileService $fileService = null,
         ?NotificationService $notificationService = null
     ): void {
+        $this->ensureAuthorizedChildSelected();
         $fileService ??= app(FileService::class);
         $notificationService ??= app(NotificationService::class);
 
@@ -387,6 +403,7 @@ class ParentActivityShow extends Component
 
     public function deleteSubmission(): void
     {
+        $this->ensureAuthorizedChildSelected();
         $submission = $this->currentSubmission;
         if (! $submission || ! $submission->canBeModifiedByParent()) {
             abort(403, __('This submission cannot be deleted because it is locked or reviewed.'));
@@ -425,7 +442,7 @@ class ParentActivityShow extends Component
 
     public function getCurrentSubmissionProperty(): ?ActivitySubmission
     {
-        if ($this->selectedChildId === null) {
+        if ($this->selectedChildId === null || ! $this->eligibleChildren->contains('id', $this->selectedChildId)) {
             return null;
         }
 

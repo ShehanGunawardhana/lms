@@ -114,16 +114,50 @@ class QuizAttemptRunner extends Component
 
         $this->quiz = $quiz;
 
-        // Parent child initialization
-        if ($user->hasRole('parent')) {
+        $this->authorize('view', $quiz);
+
+        $isStaff = $user->hasAnyRole([RoleName::SuperAdmin->value, RoleName::Admin->value, RoleName::Teacher->value]);
+
+        // Parent child initialization & class enrollment check
+        if ($user->hasRole(RoleName::Parent->value) && ! $isStaff) {
             $children = $this->getAvailableChildren();
             $paramStudentId = request()->query('student') ?? request()->query('child');
-            if ($paramStudentId && $children->contains('id', (int) $paramStudentId)) {
+            if ($paramStudentId) {
+                abort_unless(
+                    $children->contains('id', (int) $paramStudentId),
+                    403,
+                    __('You are not authorized to access this quiz for the requested student.')
+                );
                 $this->selectedStudentId = (int) $paramStudentId;
             } elseif ($children->isNotEmpty()) {
-                $this->selectedStudentId = $children->first()->id;
+                if ($quiz->class_id !== null) {
+                    $enrolledChild = $children->first(fn (Student $c): bool => $c->classes()
+                        ->where('school_classes.id', $quiz->class_id)
+                        ->wherePivot('status', 'active')
+                        ->exists());
+                    abort_if($enrolledChild === null, 403, __('None of your children are enrolled in this quiz class.'));
+                    $this->selectedStudentId = $enrolledChild->id;
+                } else {
+                    $this->selectedStudentId = $children->first()->id;
+                }
             }
             $this->isParentAssisted = true;
+        } elseif ($user->hasRole(RoleName::Student->value) && ! $isStaff) {
+            if ($quiz->class_id !== null) {
+                $studentRecord = Student::where('institution_id', (int) $institutionId)
+                    ->where('user_id', $user->id)
+                    ->first();
+
+                $enrolled = $studentRecord !== null && $studentRecord->classes()
+                    ->where('school_classes.id', $quiz->class_id)
+                    ->wherePivot('status', 'active')
+                    ->exists();
+
+                abort_unless($enrolled, 403, __('You are not enrolled in the class for this quiz.'));
+            }
+            if ($quiz->isNursery()) {
+                $this->isParentAssisted = true;
+            }
         } elseif ($quiz->isNursery()) {
             $this->isParentAssisted = true;
         }
@@ -222,30 +256,30 @@ class QuizAttemptRunner extends Component
     public function selectChild(int $studentId): void
     {
         $children = $this->getAvailableChildren();
-        if ($children->contains('id', $studentId)) {
-            $this->selectedStudentId = $studentId;
+        abort_unless($children->contains('id', $studentId), 403, __('You are not authorized to select this student.'));
 
-            // Check if there is an in-progress attempt for this child
-            /** @var User $user */
-            $user = auth()->user();
-            $childAttempt = QuizAttempt::where('quiz_id', $this->quiz->id)
-                ->where('user_id', $user->id)
-                ->where('student_id', $studentId)
-                ->where('status', QuizAttemptStatus::InProgress)
-                ->latest()
-                ->first();
+        $this->selectedStudentId = $studentId;
 
-            if ($childAttempt) {
-                if ($childAttempt->hasTimeExpired()) {
-                    $childAttempt->finalizeAttempt(true);
-                    $this->attempt = null;
-                } else {
-                    $this->attempt = $childAttempt;
-                    $this->loadQuestionAt(0);
-                }
-            } else {
+        // Check if there is an in-progress attempt for this child
+        /** @var User $user */
+        $user = auth()->user();
+        $childAttempt = QuizAttempt::where('quiz_id', $this->quiz->id)
+            ->where('user_id', $user->id)
+            ->where('student_id', $studentId)
+            ->where('status', QuizAttemptStatus::InProgress)
+            ->latest()
+            ->first();
+
+        if ($childAttempt) {
+            if ($childAttempt->hasTimeExpired()) {
+                $childAttempt->finalizeAttempt(true);
                 $this->attempt = null;
+            } else {
+                $this->attempt = $childAttempt;
+                $this->loadQuestionAt(0);
             }
+        } else {
+            $this->attempt = null;
         }
     }
 
@@ -278,6 +312,15 @@ class QuizAttemptRunner extends Component
 
         /** @var User $user */
         $user = auth()->user();
+
+        $this->authorize('view', $this->quiz);
+        if ($user->hasRole(RoleName::Parent->value) && ! $user->hasAnyRole([RoleName::SuperAdmin->value, RoleName::Admin->value, RoleName::Teacher->value])) {
+            abort_unless(
+                $this->selectedStudentId !== null && $this->getAvailableChildren()->contains('id', $this->selectedStudentId),
+                403,
+                __('You are not authorized to start a quiz attempt for this student.')
+            );
+        }
 
         // 1. Availability check
         if (! $this->quiz->isAvailable()) {
@@ -659,6 +702,15 @@ class QuizAttemptRunner extends Component
 
         /** @var User $user */
         $user = auth()->user();
+
+        $this->authorize('view', $this->quiz);
+        if ($user->hasRole(RoleName::Parent->value) && ! $user->hasAnyRole([RoleName::SuperAdmin->value, RoleName::Admin->value, RoleName::Teacher->value])) {
+            abort_unless(
+                $this->selectedStudentId !== null && $this->getAvailableChildren()->contains('id', $this->selectedStudentId),
+                403,
+                __('You are not authorized to start a quiz attempt for this student.')
+            );
+        }
 
         try {
             $asset = $fileService->store(
@@ -1110,6 +1162,15 @@ class QuizAttemptRunner extends Component
     {
         /** @var User $user */
         $user = auth()->user();
+
+        $this->authorize('view', $this->quiz);
+        if ($user->hasRole(RoleName::Parent->value) && ! $user->hasAnyRole([RoleName::SuperAdmin->value, RoleName::Admin->value, RoleName::Teacher->value])) {
+            abort_unless(
+                $this->selectedStudentId !== null && $this->getAvailableChildren()->contains('id', $this->selectedStudentId),
+                403,
+                __('You are not authorized to start a quiz attempt for this student.')
+            );
+        }
 
         $previousAttempts = $this->quiz->attempts()
             ->where('user_id', $user->id)

@@ -56,6 +56,8 @@ class QuizAnalytics extends Component
 
         $contextId = app(InstitutionContext::class)->id();
         abort_if($this->quiz->institution_id !== $contextId, 404);
+
+        $this->authorize('viewAnalytics', $this->quiz);
     }
 
     public function setActiveTab(string $tab): void

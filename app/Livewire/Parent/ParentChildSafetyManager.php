@@ -314,11 +314,15 @@ class ParentChildSafetyManager extends Component
             abort(403, __('No guardian record found.'));
         }
 
-        /** @var Student $student */
+        /** @var Student|null $student */
         $student = $guardian->students()
             ->where('students.id', $studentId)
             ->with(['classes', 'emergencyContacts', 'authorizedPickups.photo'])
-            ->firstOrFail();
+            ->first();
+
+        if ($student === null) {
+            abort(403, __('You are not authorized to access this student record.'));
+        }
 
         return $student;
     }

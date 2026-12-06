@@ -66,8 +66,13 @@ class StudentFeePayments extends Component
 
         if ($students->isNotEmpty()) {
             $matched = $requestedStudentId !== null ? $students->firstWhere('id', $requestedStudentId) : null;
+            if ($requestedStudentId !== null && $matched === null) {
+                abort(403, __('You are not authorized to access fee payments for this student.'));
+            }
             $fallbackStudent = $students->first();
             $this->selectedStudentId = $matched !== null ? $matched->id : $fallbackStudent->id;
+        } elseif ($requestedStudentId !== null) {
+            abort(403, __('You are not authorized to access fee payments for this student.'));
         }
 
         $requestedClassId = request()->filled('class_id') ? (int) request()->query('class_id') : null;
@@ -88,6 +93,15 @@ class StudentFeePayments extends Component
 
     public function updatedSelectedStudentId(): void
     {
+        /** @var User|null $user */
+        $user = auth()->user();
+        if ($user !== null && $this->selectedStudentId !== null) {
+            $accessible = $this->resolveAccessibleStudents($user);
+            if (! $accessible->contains('id', $this->selectedStudentId)) {
+                abort(403, __('You are not authorized to access fee payments for this student.'));
+            }
+        }
+
         $this->duplicateWarning = null;
         $this->resetValidation();
         $this->syncDefaultClassAndMonth();

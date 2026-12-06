@@ -98,9 +98,13 @@ class QuizGradingQueue extends Component
         $user = auth()->user();
         $institutionId = $user ? $user->institution_id : (current_institution_id() ?? 1);
 
-        $answer = QuizAttemptAnswer::with(['attempt.user', 'attempt.quiz.quizQuestions', 'question', 'grader', 'fileAsset'])
+        $answer = QuizAttemptAnswer::with(['attempt.user', 'attempt.quiz.quizQuestions', 'attempt.quiz.schoolClass', 'question', 'grader', 'fileAsset'])
             ->whereHas('attempt', fn ($q) => $q->where('institution_id', $institutionId))
             ->findOrFail($answerId);
+
+        if ($answer->attempt?->quiz !== null) {
+            $this->authorize('gradeManual', $answer->attempt->quiz);
+        }
 
         $this->activeAnswer = $answer;
         $this->activeAnswerId = $answerId;
@@ -129,6 +133,10 @@ class QuizGradingQueue extends Component
     {
         if (! $this->activeAnswer) {
             return;
+        }
+
+        if ($this->activeAnswer->attempt?->quiz !== null) {
+            $this->authorize('gradeManual', $this->activeAnswer->attempt->quiz);
         }
 
         if ($this->marksAwarded < 0 || $this->marksAwarded > $this->maxMarks) {
