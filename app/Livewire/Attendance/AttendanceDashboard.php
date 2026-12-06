@@ -12,6 +12,7 @@ use App\Models\ClassSession;
 use App\Models\Institution;
 use App\Models\ScanLog;
 use App\Models\User;
+use App\Services\RoleDashboardAnalyticsService;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -174,6 +175,7 @@ class AttendanceDashboard extends Component
             'todaySessions' => $todaySessions,
             'timezone' => $timezone,
             'scanResultCases' => ScanResult::cases(),
+            'charts' => app(RoleDashboardAnalyticsService::class)->getAttendanceAnalytics($institutionId, $this->dateFilter),
         ]);
     }
 

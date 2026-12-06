@@ -84,6 +84,27 @@
         </div>
     </div>
 
+    <!-- Faculty Analytics Charts (Chart.js) -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <x-chart
+            id="teacher-class-enrollments"
+            type="bar"
+            :title="__('Students per Class')"
+            :subtitle="__('Active enrollments across your assigned classes')"
+            :labels="$charts['class_enrollments']['labels']"
+            :datasets="$charts['class_enrollments']['datasets']"
+        />
+
+        <x-chart
+            id="teacher-grading-pipeline"
+            type="doughnut"
+            :title="__('Marking & Review Pipeline')"
+            :subtitle="__('Graded vs pending coursework submissions and manual quiz marking')"
+            :labels="$charts['grading_pipeline']['labels']"
+            :datasets="$charts['grading_pipeline']['datasets']"
+        />
+    </div>
+
     <!-- Navigation Tabs -->
     <div class="border-b border-slate-200 flex items-center gap-2 overflow-x-auto pb-1">
         <button 

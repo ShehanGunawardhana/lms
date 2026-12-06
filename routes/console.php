@@ -31,3 +31,8 @@ Schedule::command('chat:enforce-retention')->dailyAt('03:00');
 
 // Scheduled Institution/Class/Group Announcements (§12, T-14.2)
 Schedule::command('announcements:dispatch-scheduled')->everyFiveMinutes();
+
+// Automated Daily Portal Backups, Retention Cleanup & Health Monitoring (§15, T-15.6)
+Schedule::command('backup:clean')->dailyAt('01:00');
+Schedule::command('backup:run')->dailyAt('01:30');
+Schedule::command('backup:monitor')->dailyAt('02:30');

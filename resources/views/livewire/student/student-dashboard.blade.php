@@ -177,6 +177,27 @@
             </x-card>
         </div>
 
+        <!-- Personal Learning Analytics Charts (Chart.js) -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <x-chart
+                id="student-attendance-breakdown"
+                type="doughnut"
+                :title="__('My Attendance Summary')"
+                :subtitle="__('Present, late, and absent class attendance counts')"
+                :labels="$charts['attendance_breakdown']['labels']"
+                :datasets="$charts['attendance_breakdown']['datasets']"
+            />
+
+            <x-chart
+                id="student-quiz-scores"
+                type="line"
+                :title="__('Recent Quiz Performance')"
+                :subtitle="__('Percentage scores across your latest completed quizzes')"
+                :labels="$charts['quiz_scores']['labels']"
+                :datasets="$charts['quiz_scores']['datasets']"
+            />
+        </div>
+
         <!-- Main Content Grid -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <!-- Left: Classes, Pending Coursework, Available Quizzes (2 Cols) -->
@@ -478,5 +499,28 @@
                 </div>
             </div>
         @endif
+    @endif
+
+    @if (! $hasStudentRecord || ! $student)
+        <!-- Summary Charts Fallback When Profile Not Yet Linked -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <x-chart
+                id="student-attendance-breakdown"
+                type="doughnut"
+                :title="__('My Attendance Summary')"
+                :subtitle="__('Attendance metrics appear here once your student code is linked')"
+                :labels="$charts['attendance_breakdown']['labels']"
+                :datasets="$charts['attendance_breakdown']['datasets']"
+            />
+
+            <x-chart
+                id="student-quiz-scores"
+                type="line"
+                :title="__('Recent Quiz Performance')"
+                :subtitle="__('Quiz percentages appear here after your first completed quiz')"
+                :labels="$charts['quiz_scores']['labels']"
+                :datasets="$charts['quiz_scores']['datasets']"
+            />
+        </div>
     @endif
 </div>

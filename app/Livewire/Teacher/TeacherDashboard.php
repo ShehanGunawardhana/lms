@@ -7,6 +7,8 @@ use App\Models\ClassSession;
 use App\Models\Enrollment;
 use App\Models\SchoolClass;
 use App\Models\TeacherProfile;
+use App\Models\User;
+use App\Services\RoleDashboardAnalyticsService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -45,10 +47,11 @@ class TeacherDashboard extends Component
         }
     }
 
-    public function render(): View
+    public function render(RoleDashboardAnalyticsService $analyticsService): View
     {
+        /** @var User|null $user */
         $user = auth()->user();
-        $institutionId = current_institution_id() ?? 1;
+        $institutionId = (int) (current_institution_id() ?? 1);
 
         // 1. My Classes
         $myClasses = SchoolClass::where('institution_id', $institutionId)
@@ -116,6 +119,13 @@ class TeacherDashboard extends Component
 
         $enrolledStudents = $studentsQuery->orderBy('enrolled_at')->paginate(12, ['*'], 'roster_page');
 
+        $charts = $user instanceof User
+            ? $analyticsService->getTeacherAnalytics($user, $institutionId, $myClasses)
+            : [
+                'class_enrollments' => ['labels' => [], 'datasets' => []],
+                'grading_pipeline' => ['labels' => [], 'datasets' => []],
+            ];
+
         return view('livewire.teacher.teacher-dashboard', [
             'myClasses' => $myClasses,
             'totalClasses' => $totalClasses,
@@ -125,6 +135,7 @@ class TeacherDashboard extends Component
             'teacherProfile' => $teacherProfile,
             'enrolledStudents' => $enrolledStudents,
             'todayDate' => $todayDate,
+            'charts' => $charts,
         ]);
     }
 }

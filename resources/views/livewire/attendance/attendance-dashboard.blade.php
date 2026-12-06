@@ -54,6 +54,27 @@
         </x-card>
     </div>
 
+    <!-- Attendance Analytics Charts (Chart.js) -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <x-chart
+            id="attendance-scan-results"
+            type="bar"
+            :title="__('Gate Scan Results Distribution')"
+            :subtitle="__('Marked, duplicate, outside-window, and blocked attempts for selected date')"
+            :labels="$charts['scan_results']['labels']"
+            :datasets="$charts['scan_results']['datasets']"
+        />
+
+        <x-chart
+            id="attendance-status-mix"
+            type="doughnut"
+            :title="__('Session Attendance Mix')"
+            :subtitle="__('Present, late, and absent status breakdown')"
+            :labels="$charts['status_mix']['labels']"
+            :datasets="$charts['status_mix']['datasets']"
+        />
+    </div>
+
     <!-- Filters Bar -->
     <x-card>
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs">

@@ -16,6 +16,7 @@ use App\Livewire\Admin\AcademicStructureManager;
 use App\Livewire\Admin\AnnouncementManager;
 use App\Livewire\Admin\AttendanceReportManager;
 use App\Livewire\Admin\AuditLogViewer;
+use App\Livewire\Admin\BackupStatusManager;
 use App\Livewire\Admin\BulkCsvManager;
 use App\Livewire\Admin\ChatAuditViewer;
 use App\Livewire\Admin\ClassEnrollmentManager;
@@ -79,6 +80,7 @@ use App\Livewire\Teacher\QuizGradingQueue;
 use App\Livewire\Teacher\TeacherDashboard;
 use App\Models\Institution;
 use App\Models\User;
+use App\Services\RoleDashboardAnalyticsService;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -150,8 +152,14 @@ Route::middleware(['auth'])->group(function () {
     })->name('dashboard');
 
     // Role-specific Dashboards
-    Route::get('/admin/dashboard', function () {
-        return view('dashboards.admin');
+    Route::get('/admin/dashboard', function (RoleDashboardAnalyticsService $analytics) {
+        /** @var User|null $user */
+        $user = auth()->user();
+        $institutionId = (int) (current_institution_id() ?? ($user !== null ? $user->institution_id : null) ?? 1);
+
+        return view('dashboards.admin', [
+            'analytics' => $analytics->getAdminAnalytics($institutionId),
+        ]);
     })->middleware(['role:super_admin|admin', 'two_factor.enforce'])->name('admin.dashboard');
 
     // Faculty & User Management
@@ -393,8 +401,14 @@ Route::middleware(['auth'])->group(function () {
         ->middleware(['role:super_admin|admin|teacher', 'two_factor.enforce'])
         ->name('teacher.applications.index');
 
-    Route::get('/parent/dashboard', function () {
-        return view('dashboards.parent');
+    Route::get('/parent/dashboard', function (RoleDashboardAnalyticsService $analytics) {
+        /** @var User $user */
+        $user = auth()->user();
+        $institutionId = (int) (current_institution_id() ?? $user->institution_id ?? 1);
+
+        return view('dashboards.parent', [
+            'analytics' => $analytics->getParentAnalytics($user, $institutionId),
+        ]);
     })->middleware('role:parent')->name('parent.dashboard');
 
     Route::get('/student/dashboard', StudentDashboard::class)
@@ -447,8 +461,14 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/finance/payments/{payment}/receipt', [ReceiptController::class, 'forPayment'])
         ->name('finance.payments.receipt');
 
-    Route::get('/printing/dashboard', function () {
-        return view('dashboards.printing');
+    Route::get('/printing/dashboard', function (RoleDashboardAnalyticsService $analytics) {
+        /** @var User|null $user */
+        $user = auth()->user();
+        $institutionId = (int) (current_institution_id() ?? ($user !== null ? $user->institution_id : null) ?? 1);
+
+        return view('dashboards.printing', [
+            'analytics' => $analytics->getPrintingAnalytics($institutionId),
+        ]);
     })->middleware('role:super_admin|admin|printing_staff')->name('printing.dashboard');
 
     Route::get('/attendance/dashboard', AttendanceDashboard::class)
@@ -550,4 +570,9 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/admin/bulk-data', BulkCsvManager::class)
         ->middleware(['role:super_admin|admin', 'two_factor.enforce'])
         ->name('admin.bulk-csv');
+
+    // System Backup Schedule & Status Console (§15, T-15.6)
+    Route::get('/admin/backups', BackupStatusManager::class)
+        ->middleware(['role:super_admin|admin', 'two_factor.enforce'])
+        ->name('admin.backups');
 });

@@ -15,6 +15,7 @@ use App\Models\QuizAttempt;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\QrService;
+use App\Services\RoleDashboardAnalyticsService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -136,10 +137,13 @@ class StudentDashboard extends Component
         $this->showQrModal = ! $this->showQrModal;
     }
 
-    public function render(): View
+    public function render(RoleDashboardAnalyticsService $analyticsService): View
     {
         /** @var array<int> $classIds */
         $classIds = $this->student?->classes->pluck('id')->all() ?? [];
+
+        $institutionId = (int) ($this->student !== null ? $this->student->institution_id : (current_institution_id() ?? 1));
+        $charts = $analyticsService->getStudentAnalytics($this->student, $institutionId);
 
         /** @var Collection<int, Assignment> $pendingAssignments */
         $pendingAssignments = ! empty($classIds) && $this->student !== null
@@ -188,6 +192,7 @@ class StudentDashboard extends Component
             'recentSubmissions' => $recentSubmissions,
             'activeQuizzes' => $activeQuizzes,
             'recentQuizAttempts' => $recentQuizAttempts,
+            'charts' => $charts,
         ]);
     }
 }

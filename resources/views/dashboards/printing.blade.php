@@ -19,27 +19,48 @@
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <x-card class="border-l-4 border-l-accent-600">
                 <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{{ __('Prints Issued Today') }}</p>
-                <p class="text-2xl font-black text-slate-900 mt-1">142</p>
-                <p class="text-[10px] text-slate-400 mt-0.5">{{ __('All materials signed out') }}</p>
+                <p class="text-2xl font-black text-slate-900 mt-1">{{ number_format($analytics['kpis']['prints_today']) }}</p>
+                <p class="text-[10px] text-slate-400 mt-0.5">{{ __('Copies signed out today') }}</p>
             </x-card>
 
             <x-card class="border-l-4 border-l-emerald-500">
-                <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{{ __('Eligibility Rate') }}</p>
-                <p class="text-2xl font-black text-emerald-600 mt-1">98.5%</p>
-                <p class="text-[10px] text-slate-400 mt-0.5">{{ __('Valid fee passes scanned') }}</p>
+                <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{{ __('Students Served Today') }}</p>
+                <p class="text-2xl font-black text-emerald-600 mt-1">{{ number_format($analytics['kpis']['unique_students_today']) }}</p>
+                <p class="text-[10px] text-slate-400 mt-0.5">{{ __('Verified fee clearances') }}</p>
             </x-card>
 
             <x-card class="border-l-4 border-l-amber-500">
                 <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{{ __('Reprint Requests') }}</p>
-                <p class="text-2xl font-black text-amber-600 mt-1">3</p>
+                <p class="text-2xl font-black text-amber-600 mt-1">{{ number_format($analytics['kpis']['reprint_requests_pending']) }}</p>
                 <p class="text-[10px] text-slate-400 mt-0.5">{{ __('Awaiting admin approval') }}</p>
             </x-card>
 
             <x-card class="border-l-4 border-l-brand-600">
-                <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{{ __('Available Bundles') }}</p>
-                <p class="text-2xl font-black text-brand-600 mt-1">18</p>
-                <p class="text-[10px] text-slate-400 mt-0.5">{{ __('Ready for collection') }}</p>
+                <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{{ __('Printable Materials') }}</p>
+                <p class="text-2xl font-black text-brand-600 mt-1">{{ number_format($analytics['kpis']['printable_materials']) }}</p>
+                <p class="text-[10px] text-slate-400 mt-0.5">{{ __('Ready for counter pickup') }}</p>
             </x-card>
+        </div>
+
+        <!-- Print Analytics Charts (Chart.js) -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <x-chart
+                id="printing-daily-volume"
+                type="bar"
+                :title="__('7-Day Print Volume')"
+                :subtitle="__('Initial prints vs approved reprint copies issued')"
+                :labels="$analytics['charts']['daily_volume']['labels']"
+                :datasets="$analytics['charts']['daily_volume']['datasets']"
+            />
+
+            <x-chart
+                id="printing-reprint-status"
+                type="doughnut"
+                :title="__('Reprint Requests Pipeline')"
+                :subtitle="__('Pending, approved, and rejected extra copy requests')"
+                :labels="$analytics['charts']['reprint_statuses']['labels']"
+                :datasets="$analytics['charts']['reprint_statuses']['datasets']"
+            />
         </div>
 
         <!-- Recent Collection Activity Feed -->
@@ -56,47 +77,34 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
-                        <tr class="hover:bg-slate-50/50 transition-colors">
-                            <td class="py-3 px-3">
-                                <span class="font-bold text-slate-900 block">Alexander Cross</span>
-                                <span class="font-mono text-[10px] text-slate-400">STU-2026-0042</span>
-                            </td>
-                            <td class="py-3 px-3 font-medium text-slate-800">
-                                Calculus Tutorial Booklet #4 (November Edition)
-                            </td>
-                            <td class="py-3 px-3 text-slate-500">
-                                Advanced Mathematics
-                            </td>
-                            <td class="py-3 px-3 text-slate-500">
-                                Just now
-                            </td>
-                            <td class="py-3 px-3 text-right">
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
-                                    ✓ Disbursed
-                                </span>
-                            </td>
-                        </tr>
-
-                        <tr class="hover:bg-slate-50/50 transition-colors">
-                            <td class="py-3 px-3">
-                                <span class="font-bold text-slate-900 block">David Miller</span>
-                                <span class="font-mono text-[10px] text-slate-400">STU-2026-0089</span>
-                            </td>
-                            <td class="py-3 px-3 font-medium text-slate-800">
-                                Data Structures Lab Manual & Problem Set #2
-                            </td>
-                            <td class="py-3 px-3 text-slate-500">
-                                Computer Science
-                            </td>
-                            <td class="py-3 px-3 text-slate-500">
-                                12 mins ago
-                            </td>
-                            <td class="py-3 px-3 text-right">
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
-                                    ✓ Disbursed
-                                </span>
-                            </td>
-                        </tr>
+                        @forelse ($analytics['recent_records'] as $record)
+                            <tr class="hover:bg-slate-50/50 transition-colors">
+                                <td class="py-3 px-3">
+                                    <span class="font-bold text-slate-900 block">{{ $record->student?->full_name ?? __('Student') }}</span>
+                                    <span class="font-mono text-[10px] text-slate-400">{{ $record->student?->student_code ?? '—' }}</span>
+                                </td>
+                                <td class="py-3 px-3 font-medium text-slate-800">
+                                    {{ $record->material?->title ?? __('Material') }} ({{ $record->copies }}x)
+                                </td>
+                                <td class="py-3 px-3 text-slate-500">
+                                    {{ $record->schoolClass?->title ?? '—' }}
+                                </td>
+                                <td class="py-3 px-3 text-slate-500">
+                                    {{ $record->printed_at?->diffForHumans() ?? '—' }}
+                                </td>
+                                <td class="py-3 px-3 text-right">
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ $record->reprint_request_id ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800' }}">
+                                        {{ $record->reprint_request_id ? __('Reprint Disbursed') : __('Disbursed') }}
+                                    </span>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="5" class="py-6 text-center text-slate-400">
+                                    {{ __('No print disbursements recorded yet.') }}
+                                </td>
+                            </tr>
+                        @endforelse
                     </tbody>
                 </table>
             </div>

@@ -65,6 +65,27 @@
         </x-card>
     </div>
 
+    <!-- Cashier Analytics Charts (Chart.js) -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <x-chart
+            id="cashier-daily-collections"
+            type="bar"
+            :title="__('7-Day Verified Collections')"
+            :subtitle="__('Approved bank slip and cash receipts per day')"
+            :labels="$charts['daily_collections']['labels']"
+            :datasets="$charts['daily_collections']['datasets']"
+        />
+
+        <x-chart
+            id="cashier-slip-statuses"
+            type="doughnut"
+            :title="__('Slip Verification Breakdown')"
+            :subtitle="__('Pending, approved, and rejected slips for selected scope')"
+            :labels="$charts['slip_statuses']['labels']"
+            :datasets="$charts['slip_statuses']['datasets']"
+        />
+    </div>
+
     <!-- Tabs & Filters -->
     <x-card>
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4 mb-4">

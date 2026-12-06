@@ -11,6 +11,7 @@ use App\Models\SchoolClass;
 use App\Models\User;
 use App\Services\FeeCalculationService;
 use App\Services\PaymentVerificationService;
+use App\Services\RoleDashboardAnalyticsService;
 use App\Support\Scopes\InstitutionScope;
 use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -193,8 +194,11 @@ class PaymentVerificationQueue extends Component
         }
     }
 
-    public function render(PaymentVerificationService $verificationService, FeeCalculationService $feeService): View
-    {
+    public function render(
+        PaymentVerificationService $verificationService,
+        FeeCalculationService $feeService,
+        RoleDashboardAnalyticsService $analyticsService,
+    ): View {
         $institutionId = $this->resolveInstitutionId();
 
         $normalizedMonth = null;
@@ -235,6 +239,7 @@ class PaymentVerificationQueue extends Component
             'payments' => $payments,
             'classes' => $classes,
             'reviewingPayment' => $reviewingPayment,
+            'charts' => $analyticsService->getCashierAnalytics($institutionId, $normalizedMonth),
         ]);
     }
 

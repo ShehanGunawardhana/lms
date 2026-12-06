@@ -26,30 +26,51 @@
                 <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{{ __('Attendance Today') }}</p>
                 <div class="flex items-center gap-1.5 mt-1">
                     <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-                    <span class="text-lg font-black text-emerald-800">{{ __('Present') }}</span>
+                    <span class="text-lg font-black text-emerald-800">{{ $analytics['attendance_label'] }}</span>
                 </div>
-                <p class="text-[10px] text-slate-400 mt-0.5">Checked in at 08:42 AM</p>
+                <p class="text-[10px] text-slate-400 mt-0.5">{{ __(':count linked student(s)', ['count' => $analytics['children_count']]) }}</p>
             </x-card>
 
             <x-card class="border-l-4 border-l-brand-600">
                 <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{{ __('Active Group') }}</p>
-                <p class="text-lg font-black text-slate-900 mt-1">Playgroup</p>
-                <p class="text-[10px] text-slate-400 mt-0.5">Teacher Sarah Jenkins</p>
+                <p class="text-lg font-black text-slate-900 mt-1">{{ $analytics['active_group'] }}</p>
+                <p class="text-[10px] text-slate-400 mt-0.5">{{ __('Primary class enrollment') }}</p>
             </x-card>
 
             <a href="{{ route('parent.activities') }}" class="block group">
                 <x-card class="border-l-4 border-l-amber-500 hover:border-amber-600 transition-colors">
                     <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{{ __('Activities Due') }}</p>
-                    <p class="text-2xl font-black text-amber-600 mt-1">2</p>
-                    <p class="text-[10px] text-slate-400 mt-0.5 group-hover:text-brand-600 transition-colors">Handprint art & alphabet match &rarr;</p>
+                    <p class="text-2xl font-black text-amber-600 mt-1">{{ $analytics['activities_due'] }}</p>
+                    <p class="text-[10px] text-slate-400 mt-0.5 group-hover:text-brand-600 transition-colors">{{ __('View pending learning tasks') }} &rarr;</p>
                 </x-card>
             </a>
 
             <x-card class="border-l-4 border-l-purple-500">
                 <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{{ __('Monthly Fee') }}</p>
-                <p class="text-lg font-black text-emerald-700 mt-1">{{ __('Paid') }}</p>
-                <p class="text-[10px] text-slate-400 mt-0.5">Receipt #RP-2026-118</p>
+                <p class="text-lg font-black text-emerald-700 mt-1">{{ $analytics['fee_status'] }}</p>
+                <p class="text-[10px] text-slate-400 mt-0.5">{{ __('Current billing cycle') }}</p>
             </x-card>
+        </div>
+
+        <!-- Family Analytics Charts (Chart.js) -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <x-chart
+                id="parent-child-attendance"
+                type="doughnut"
+                :title="__('30-Day Child Attendance')"
+                :subtitle="__('Present, late, and absent counts across linked children')"
+                :labels="$analytics['charts']['attendance_breakdown']['labels']"
+                :datasets="$analytics['charts']['attendance_breakdown']['datasets']"
+            />
+
+            <x-chart
+                id="parent-activity-completion"
+                type="bar"
+                :title="__('Learning Tasks Progress')"
+                :subtitle="__('Completed vs pending nursery activities and coursework')"
+                :labels="$analytics['charts']['activity_completion']['labels']"
+                :datasets="$analytics['charts']['activity_completion']['datasets']"
+            />
         </div>
 
         <!-- Weekly Activity Feed (§6.6) -->
