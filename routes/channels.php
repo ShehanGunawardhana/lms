@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\EnrollmentStatus;
 use App\Enums\RoleName;
+use App\Models\ChatThread;
 use App\Models\ClassSession;
 use App\Models\Enrollment;
 use App\Models\LiveQuizRun;
@@ -90,4 +91,17 @@ Broadcast::channel('class-session.{sessionId}.live-quiz', function (User $user, 
     }
 
     return false;
+});
+
+Broadcast::channel('chat-thread.{threadId}', function (User $user, int $threadId): bool {
+    /** @var ChatThread|null $thread */
+    $thread = ChatThread::withoutGlobalScope(InstitutionScope::class)
+        ->with('student')
+        ->find($threadId);
+
+    if ($thread === null || (int) $user->institution_id !== (int) $thread->institution_id) {
+        return false;
+    }
+
+    return $thread->isParticipant($user);
 });

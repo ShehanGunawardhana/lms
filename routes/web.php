@@ -45,6 +45,7 @@ use App\Livewire\Public\ClassCatalog;
 use App\Livewire\Public\LecturerDirectory;
 use App\Livewire\Public\LecturerPortfolioPage;
 use App\Livewire\Public\PublicApplicationForm;
+use App\Livewire\Shared\ChatInbox;
 use App\Livewire\Station\AttendanceStation;
 use App\Livewire\Station\PrintingStation;
 use App\Livewire\Student\AssignmentList;
@@ -468,6 +469,11 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/station/printing', PrintingStation::class)
         ->middleware(['role:super_admin|admin|printing_staff', 'two_factor.enforce'])
         ->name('station.printing');
+
+    // Private 1:1 Class Chat (§11, T-13.2)
+    Route::get('/chat/{thread?}', ChatInbox::class)
+        ->middleware(['role:teacher|parent|student'])
+        ->name('chat.index');
 
     // File Management
     Route::post('/files/upload/chunk', [ChunkUploadController::class, 'upload'])

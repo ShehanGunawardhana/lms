@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\URL;
 
 /**
  * @property int $id
@@ -117,5 +118,17 @@ class ChatMessage extends Model
     public function isFlagged(): bool
     {
         return $this->flagged_at !== null;
+    }
+
+    public function getAttachmentDownloadUrl(): ?string
+    {
+        $asset = $this->fileAsset;
+        if ($asset === null) {
+            return null;
+        }
+
+        return URL::temporarySignedRoute('files.download', now()->addMinutes(30), [
+            'uuid' => $asset->uuid,
+        ]);
     }
 }

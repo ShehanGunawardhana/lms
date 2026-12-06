@@ -8,6 +8,8 @@ use App\Enums\ChatThreadStatus;
 use App\Enums\ClassKind;
 use App\Enums\EnrollmentStatus;
 use App\Enums\RoleName;
+use App\Events\ChatMessageSent;
+use App\Events\ChatThreadRead;
 use App\Models\ChatMessage;
 use App\Models\ChatThread;
 use App\Models\Enrollment;
@@ -19,6 +21,7 @@ use App\Models\User;
 use App\Support\Scopes\InstitutionScope;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -346,7 +349,11 @@ class ChatThreadService
             return $created;
         });
 
-        return $message->fresh(['sender', 'fileAsset']) ?? $message;
+        $loaded = $message->fresh(['sender', 'fileAsset']) ?? $message;
+
+        ChatMessageSent::dispatch($loaded);
+
+        return $loaded;
     }
 
     /**
@@ -360,12 +367,18 @@ class ChatThreadService
             throw new AuthorizationException(__('You are not a participant in this chat thread.'));
         }
 
-        return ChatMessage::withoutGlobalScope(InstitutionScope::class)
+        $updated = ChatMessage::withoutGlobalScope(InstitutionScope::class)
             ->where('institution_id', $thread->institution_id)
             ->where('thread_id', $thread->id)
             ->where('sender_id', '!=', $reader->id)
             ->whereNull('read_at')
             ->update(['read_at' => now()]);
+
+        if ($updated > 0) {
+            ChatThreadRead::dispatch($thread, $reader->id);
+        }
+
+        return $updated;
     }
 
     /**
@@ -434,6 +447,249 @@ class ChatThreadService
             ->orderByDesc('last_message_at')
             ->orderByDesc('id')
             ->get();
+    }
+
+    /**
+     * Return per-thread unread counts for a user's accessible threads in one query.
+     *
+     * @param  EloquentCollection<int, ChatThread>  $threads
+     * @return array<int, int>
+     */
+    public function getUnreadCountsByThread(EloquentCollection $threads, User $user): array
+    {
+        if ($threads->isEmpty() || $user->institution_id === null) {
+            return [];
+        }
+
+        $threadIds = $threads->pluck('id')->all();
+
+        $rows = ChatMessage::withoutGlobalScope(InstitutionScope::class)
+            ->where('institution_id', $user->institution_id)
+            ->whereIn('thread_id', $threadIds)
+            ->where('sender_id', '!=', $user->id)
+            ->whereNull('read_at')
+            ->selectRaw('thread_id, COUNT(*) as unread_total')
+            ->groupBy('thread_id')
+            ->pluck('unread_total', 'thread_id')
+            ->all();
+
+        /** @var array<int, int> $counts */
+        $counts = [];
+        foreach ($rows as $tId => $cnt) {
+            $counts[(int) $tId] = (int) $cnt;
+        }
+
+        return $counts;
+    }
+
+    /**
+     * Count total unread private chat messages for the authenticated user.
+     */
+    public function getUnreadCountForUser(User $user): int
+    {
+        $threads = $this->getThreadsForUser($user);
+        if ($threads->isEmpty()) {
+            return 0;
+        }
+
+        return array_sum($this->getUnreadCountsByThread($threads, $user));
+    }
+
+    /**
+     * Return strictly authorized 1:1 counterparties the user can start or resume a class chat with (§11).
+     * Never exposes peer students, peer parents, unrelated teachers, or cross-institution users.
+     *
+     * @return Collection<int, array{
+     *     key: string,
+     *     recipient_user_id: int,
+     *     recipient_name: string,
+     *     role_label: string,
+     *     class_id: int,
+     *     class_title: string,
+     *     student_id: int,
+     *     student_name: string
+     * }>
+     */
+    public function getPermittedContactsForUser(User $user): Collection
+    {
+        if ($user->isSuspended() || $user->isDeactivated() || $user->institution_id === null) {
+            return collect();
+        }
+
+        $institutionId = (int) $user->institution_id;
+        if (! $this->isChatEnabled($institutionId)) {
+            return collect();
+        }
+
+        /** @var Collection<int, array{key: string, recipient_user_id: int, recipient_name: string, role_label: string, class_id: int, class_title: string, student_id: int, student_name: string}> $contacts */
+        $contacts = collect();
+        $seen = [];
+
+        $pushUnique = static function (array $item) use (&$contacts, &$seen): void {
+            if (isset($seen[$item['key']])) {
+                return;
+            }
+            $seen[$item['key']] = true;
+            $contacts->push($item);
+        };
+
+        // 1. Student -> Lecturers of active InstituteClass enrollments (never NurseryGroup, never peers)
+        if ($user->hasRole(RoleName::Student->value)) {
+            $student = Student::withoutGlobalScope(InstitutionScope::class)
+                ->where('institution_id', $institutionId)
+                ->where('user_id', $user->id)
+                ->first();
+
+            if ($student !== null && ! $student->isSuspended() && ! $student->hasLeft()) {
+                $enrollments = Enrollment::withoutGlobalScope(InstitutionScope::class)
+                    ->with(['schoolClass.teacher'])
+                    ->where('institution_id', $institutionId)
+                    ->where('student_id', $student->id)
+                    ->where('status', EnrollmentStatus::Active->value)
+                    ->get();
+
+                foreach ($enrollments as $enrollment) {
+                    $schoolClass = $enrollment->schoolClass;
+                    $teacher = $schoolClass?->teacher;
+                    if ($schoolClass === null || $teacher === null) {
+                        continue;
+                    }
+
+                    $kind = $schoolClass->kind instanceof ClassKind
+                        ? $schoolClass->kind
+                        : ClassKind::tryFrom((string) $schoolClass->kind);
+
+                    if ($kind === ClassKind::NurseryGroup || ! $this->canUsersChatInClass($user, $teacher, $schoolClass, $student)) {
+                        continue;
+                    }
+
+                    $pushUnique([
+                        'key' => $schoolClass->id.':'.$student->id.':'.$teacher->id,
+                        'recipient_user_id' => $teacher->id,
+                        'recipient_name' => $teacher->name,
+                        'role_label' => (string) __('Lecturer'),
+                        'class_id' => $schoolClass->id,
+                        'class_title' => $schoolClass->title,
+                        'student_id' => $student->id,
+                        'student_name' => $student->full_name,
+                    ]);
+                }
+            }
+        }
+
+        // 2. Parent -> Teachers of classes where linked children hold active enrollments
+        if ($user->hasRole(RoleName::Parent->value)) {
+            $children = Student::withoutGlobalScope(InstitutionScope::class)
+                ->where('institution_id', $institutionId)
+                ->whereHas('guardians', fn ($q) => $q->where('guardians.user_id', $user->id))
+                ->get();
+
+            foreach ($children as $child) {
+                if ($child->isSuspended() || $child->hasLeft()) {
+                    continue;
+                }
+
+                $enrollments = Enrollment::withoutGlobalScope(InstitutionScope::class)
+                    ->with(['schoolClass.teacher'])
+                    ->where('institution_id', $institutionId)
+                    ->where('student_id', $child->id)
+                    ->where('status', EnrollmentStatus::Active->value)
+                    ->get();
+
+                foreach ($enrollments as $enrollment) {
+                    $schoolClass = $enrollment->schoolClass;
+                    $teacher = $schoolClass?->teacher;
+                    if ($schoolClass === null || $teacher === null) {
+                        continue;
+                    }
+
+                    if (! $this->canUsersChatInClass($user, $teacher, $schoolClass, $child)) {
+                        continue;
+                    }
+
+                    $pushUnique([
+                        'key' => $schoolClass->id.':'.$child->id.':'.$teacher->id,
+                        'recipient_user_id' => $teacher->id,
+                        'recipient_name' => $teacher->name,
+                        'role_label' => (string) __('Class Teacher'),
+                        'class_id' => $schoolClass->id,
+                        'class_title' => $schoolClass->title,
+                        'student_id' => $child->id,
+                        'student_name' => $child->full_name,
+                    ]);
+                }
+            }
+        }
+
+        // 3. Teacher -> Active enrolled Institute students & linked Guardians across taught classes
+        if ($user->hasRole(RoleName::Teacher->value)) {
+            $taughtClasses = SchoolClass::withoutGlobalScope(InstitutionScope::class)
+                ->where('institution_id', $institutionId)
+                ->where('teacher_id', $user->id)
+                ->orderBy('title')
+                ->get();
+
+            foreach ($taughtClasses as $schoolClass) {
+                $kind = $schoolClass->kind instanceof ClassKind
+                    ? $schoolClass->kind
+                    : ClassKind::tryFrom((string) $schoolClass->kind);
+
+                $enrollments = Enrollment::withoutGlobalScope(InstitutionScope::class)
+                    ->with([
+                        'student' => fn ($q) => $q->withoutGlobalScope(InstitutionScope::class),
+                        'student.user' => fn ($q) => $q->withoutGlobalScope(InstitutionScope::class),
+                        'student.guardians.user' => fn ($q) => $q->withoutGlobalScope(InstitutionScope::class),
+                    ])
+                    ->where('institution_id', $institutionId)
+                    ->where('class_id', $schoolClass->id)
+                    ->where('status', EnrollmentStatus::Active->value)
+                    ->get();
+
+                foreach ($enrollments as $enrollment) {
+                    $student = $enrollment->student;
+                    if ($student === null || $student->isSuspended() || $student->hasLeft()) {
+                        continue;
+                    }
+
+                    if ($kind !== ClassKind::NurseryGroup && $student->user !== null) {
+                        if ($this->canUsersChatInClass($user, $student->user, $schoolClass, $student)) {
+                            $pushUnique([
+                                'key' => $schoolClass->id.':'.$student->id.':'.$student->user->id,
+                                'recipient_user_id' => $student->user->id,
+                                'recipient_name' => $student->full_name,
+                                'role_label' => (string) __('Student'),
+                                'class_id' => $schoolClass->id,
+                                'class_title' => $schoolClass->title,
+                                'student_id' => $student->id,
+                                'student_name' => $student->full_name,
+                            ]);
+                        }
+                    }
+
+                    foreach ($student->guardians as $guardian) {
+                        $guardianUser = $guardian->user;
+                        if ($guardianUser === null) {
+                            continue;
+                        }
+
+                        if ($this->canUsersChatInClass($user, $guardianUser, $schoolClass, $student)) {
+                            $pushUnique([
+                                'key' => $schoolClass->id.':'.$student->id.':'.$guardianUser->id,
+                                'recipient_user_id' => $guardianUser->id,
+                                'recipient_name' => $guardianUser->name,
+                                'role_label' => (string) __('Parent of :child', ['child' => $student->first_name]),
+                                'class_id' => $schoolClass->id,
+                                'class_title' => $schoolClass->title,
+                                'student_id' => $student->id,
+                                'student_name' => $student->full_name,
+                            ]);
+                        }
+                    }
+                }
+            }
+        }
+
+        return $contacts->sortBy('recipient_name')->values();
     }
 
     /**
