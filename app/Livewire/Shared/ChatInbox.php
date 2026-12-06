@@ -18,6 +18,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\Gate;
+use InvalidArgumentException;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -38,6 +39,23 @@ class ChatInbox extends Component
     public mixed $attachment = null;
 
     public bool $showNewChatModal = false;
+
+    public bool $showReportModal = false;
+
+    public ?int $reportingMessageId = null;
+
+    public string $reportReason = '';
+
+    public bool $showAvailabilityModal = false;
+
+    public string $availabilityStart = '08:00';
+
+    public string $availabilityEnd = '17:00';
+
+    /** @var list<int> */
+    public array $availabilityDays = [1, 2, 3, 4, 5];
+
+    public bool $availabilityBlockOutside = false;
 
     public string $errorMessage = '';
 
@@ -256,6 +274,136 @@ class ChatInbox extends Component
         }
     }
 
+    public function openReportModal(int $messageId): void
+    {
+        $this->errorMessage = '';
+        $this->statusMessage = '';
+
+        $user = $this->requireChatUser();
+        $message = $this->findMessageInInstitution($messageId, $user);
+
+        if ($message === null || ! Gate::forUser($user)->allows('report', $message)) {
+            abort(403, __('You are not authorized to report this message.'));
+        }
+
+        $this->reportingMessageId = $message->id;
+        $this->reportReason = '';
+        $this->showReportModal = true;
+    }
+
+    public function closeReportModal(): void
+    {
+        $this->showReportModal = false;
+        $this->reportingMessageId = null;
+        $this->reportReason = '';
+    }
+
+    public function submitReport(ChatThreadService $service): void
+    {
+        $this->errorMessage = '';
+        $this->statusMessage = '';
+
+        $user = $this->requireChatUser();
+        if ($this->reportingMessageId === null) {
+            $this->closeReportModal();
+
+            return;
+        }
+
+        $message = $this->findMessageInInstitution($this->reportingMessageId, $user);
+        if ($message === null) {
+            abort(403, __('Message not found in your institution.'));
+        }
+
+        try {
+            $service->reportMessage($message, $user, $this->reportReason);
+        } catch (AuthorizationException $e) {
+            abort(403, $e->getMessage());
+        } catch (InvalidArgumentException $e) {
+            $this->errorMessage = $e->getMessage();
+
+            return;
+        }
+
+        $this->closeReportModal();
+        $this->statusMessage = __('Message reported and flagged for administrator review.');
+    }
+
+    public function openAvailabilityModal(ChatThreadService $service): void
+    {
+        $this->errorMessage = '';
+        $this->statusMessage = '';
+
+        $user = $this->requireChatUser();
+        if (! $user->hasRole(RoleName::Teacher->value)) {
+            abort(403, __('Only teachers and lecturers can configure availability hours.'));
+        }
+
+        $current = $service->getTeacherAvailability($user);
+        if ($current['configured'] && $current['source'] === 'teacher') {
+            $this->availabilityStart = $current['start'] ?? '08:00';
+            $this->availabilityEnd = $current['end'] ?? '17:00';
+            $this->availabilityDays = $current['days'] !== [] ? $current['days'] : [1, 2, 3, 4, 5];
+            $this->availabilityBlockOutside = $current['block_outside_hours'];
+        } else {
+            $this->availabilityStart = '08:00';
+            $this->availabilityEnd = '17:00';
+            $this->availabilityDays = [1, 2, 3, 4, 5];
+            $this->availabilityBlockOutside = false;
+        }
+
+        $this->showAvailabilityModal = true;
+    }
+
+    public function closeAvailabilityModal(): void
+    {
+        $this->showAvailabilityModal = false;
+    }
+
+    public function saveAvailabilityHours(ChatThreadService $service): void
+    {
+        $this->errorMessage = '';
+        $this->statusMessage = '';
+
+        $user = $this->requireChatUser();
+
+        try {
+            $service->saveTeacherAvailability(
+                teacher: $user,
+                start: $this->availabilityStart,
+                end: $this->availabilityEnd,
+                days: $this->availabilityDays,
+                blockOutsideHours: $this->availabilityBlockOutside,
+            );
+        } catch (AuthorizationException $e) {
+            abort(403, $e->getMessage());
+        } catch (InvalidArgumentException $e) {
+            $this->errorMessage = $e->getMessage();
+
+            return;
+        }
+
+        $this->showAvailabilityModal = false;
+        $this->statusMessage = __('Availability hours updated.');
+    }
+
+    public function clearAvailabilityHours(ChatThreadService $service): void
+    {
+        $this->errorMessage = '';
+        $this->statusMessage = '';
+
+        $user = $this->requireChatUser();
+
+        try {
+            $service->saveTeacherAvailability($user, null, null, [], false, clear: true);
+        } catch (AuthorizationException $e) {
+            abort(403, $e->getMessage());
+        }
+
+        $this->showAvailabilityModal = false;
+        $this->statusMessage = __('Availability hours cleared (available anytime).');
+    }
+
     public function render(ChatThreadService $service): View
     {
         $user = $this->requireChatUser();
@@ -291,7 +439,7 @@ class ChatInbox extends Component
             if ($candidate !== null && Gate::forUser($user)->allows('view', $candidate)) {
                 $activeThread = $candidate;
                 $messages = ChatMessage::withoutGlobalScope(InstitutionScope::class)
-                    ->with(['sender', 'fileAsset'])
+                    ->with(['sender', 'fileAsset', 'reports'])
                     ->where('institution_id', $institutionId)
                     ->where('thread_id', $activeThread->id)
                     ->orderBy('id')
@@ -312,16 +460,46 @@ class ChatInbox extends Component
             })->values();
         }
 
+        $activeAvailability = $activeThread?->teacher !== null
+            ? $service->getTeacherAvailability($activeThread->teacher, $institutionId)
+            : null;
+
+        $isBlockedByHours = $activeThread !== null
+            && $activeAvailability !== null
+            && $activeAvailability['configured']
+            && $activeAvailability['block_outside_hours']
+            && ! $activeAvailability['is_available_now']
+            && (int) $user->id !== (int) $activeThread->teacher_id;
+
+        $reportingMessage = $this->reportingMessageId !== null
+            ? $messages->firstWhere('id', $this->reportingMessageId)
+            : null;
+
         return view('livewire.shared.chat-inbox', [
             'currentUser' => $user,
+            'isTeacherUser' => $user->hasRole(RoleName::Teacher->value),
             'chatEnabled' => $chatEnabled,
             'threads' => $filteredThreads,
             'unreadCounts' => $unreadCounts,
             'activeThread' => $activeThread,
+            'activeAvailability' => $activeAvailability,
+            'isBlockedByHours' => $isBlockedByHours,
             'messages' => $messages,
             'contacts' => $contacts,
+            'reportingMessage' => $reportingMessage,
             'canSendActive' => $activeThread !== null && Gate::forUser($user)->allows('sendMessage', $activeThread),
         ]);
+    }
+
+    private function findMessageInInstitution(int $messageId, User $user): ?ChatMessage
+    {
+        if ($user->institution_id === null) {
+            return null;
+        }
+
+        return ChatMessage::withoutGlobalScope(InstitutionScope::class)
+            ->where('institution_id', (int) $user->institution_id)
+            ->find($messageId);
     }
 
     private function resolveCounterpartyName(ChatThread $thread, User $viewer): string

@@ -119,7 +119,7 @@ class UserProfileManager extends Component
             return;
         }
 
-        if (! in_array($channel, ['mail', 'database', 'sms', 'whatsapp'], true)) {
+        if (! in_array($channel, ['mail', 'database', 'sms', 'whatsapp', 'push'], true)) {
             return;
         }
 
@@ -152,7 +152,7 @@ class UserProfileManager extends Component
         $preferences = [];
         if ($user) {
             foreach (array_keys($eventTypes) as $event) {
-                foreach (['mail', 'database', 'sms', 'whatsapp'] as $channel) {
+                foreach (['mail', 'database', 'sms', 'whatsapp', 'push'] as $channel) {
                     $preferences[$event][$channel] = $user->wantsNotification($event, $channel);
                 }
             }

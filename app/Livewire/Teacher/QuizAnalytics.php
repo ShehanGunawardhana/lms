@@ -12,6 +12,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 #[Layout('layouts.app')]
@@ -106,6 +107,22 @@ class QuizAnalytics extends Component
         $analyticsService = app(QuizAnalyticsService::class);
 
         return $analyticsService->exportStudentResultsCsv($this->quiz);
+    }
+
+    public function exportXlsx(): BinaryFileResponse
+    {
+        /** @var QuizAnalyticsService $analyticsService */
+        $analyticsService = app(QuizAnalyticsService::class);
+
+        return $analyticsService->exportStudentResultsXlsx($this->quiz);
+    }
+
+    public function exportPdf(): StreamedResponse
+    {
+        /** @var QuizAnalyticsService $analyticsService */
+        $analyticsService = app(QuizAnalyticsService::class);
+
+        return $analyticsService->exportStudentResultsPdf($this->quiz);
     }
 
     public function render(): View

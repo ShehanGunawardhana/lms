@@ -3,7 +3,9 @@
 namespace App\Providers;
 
 use App\Contracts\SmsChannelInterface;
+use App\Contracts\WebPushChannelInterface;
 use App\Contracts\WhatsAppChannelInterface;
+use App\Models\Announcement;
 use App\Models\Assignment;
 use App\Models\AssignmentSubmission;
 use App\Models\AttendanceRecord;
@@ -13,6 +15,7 @@ use App\Models\ChatThread;
 use App\Models\Discount;
 use App\Models\LearningMaterial;
 use App\Models\LiveQuizRun;
+use App\Models\NotificationTemplate;
 use App\Models\Payment;
 use App\Models\PrintRecord;
 use App\Models\Question;
@@ -22,6 +25,7 @@ use App\Models\Receipt;
 use App\Models\ReprintRequest;
 use App\Models\ScanLog;
 use App\Models\Student;
+use App\Policies\AnnouncementPolicy;
 use App\Policies\AssignmentPolicy;
 use App\Policies\AssignmentSubmissionPolicy;
 use App\Policies\AttendanceRecordPolicy;
@@ -31,6 +35,7 @@ use App\Policies\ChatThreadPolicy;
 use App\Policies\DiscountPolicy;
 use App\Policies\LearningMaterialPolicy;
 use App\Policies\LiveQuizRunPolicy;
+use App\Policies\NotificationTemplatePolicy;
 use App\Policies\PaymentPolicy;
 use App\Policies\PrintRecordPolicy;
 use App\Policies\QuestionPolicy;
@@ -43,6 +48,7 @@ use App\Policies\StudentPolicy;
 use App\Services\InstitutionContext;
 use App\Services\Notifications\Channels\LogSmsChannel;
 use App\Services\Notifications\Channels\LogWhatsAppChannel;
+use App\Services\Notifications\Channels\VapidWebPushChannel;
 use App\Services\SettingsService;
 use App\Support\Security\PortalTwoFactorProvider;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -65,6 +71,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(SettingsService::class);
         $this->app->bind(SmsChannelInterface::class, LogSmsChannel::class);
         $this->app->bind(WhatsAppChannelInterface::class, LogWhatsAppChannel::class);
+        $this->app->bind(WebPushChannelInterface::class, VapidWebPushChannel::class);
 
         $this->app->singleton(TwoFactorAuthenticationProvider::class, function ($app) {
             return new PortalTwoFactorProvider(
@@ -79,6 +86,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Gate::policy(Announcement::class, AnnouncementPolicy::class);
         Gate::policy(Student::class, StudentPolicy::class);
         Gate::policy(Assignment::class, AssignmentPolicy::class);
         Gate::policy(AssignmentSubmission::class, AssignmentSubmissionPolicy::class);
@@ -92,6 +100,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Discount::class, DiscountPolicy::class);
         Gate::policy(LearningMaterial::class, LearningMaterialPolicy::class);
         Gate::policy(LiveQuizRun::class, LiveQuizRunPolicy::class);
+        Gate::policy(NotificationTemplate::class, NotificationTemplatePolicy::class);
         Gate::policy(Payment::class, PaymentPolicy::class);
         Gate::policy(PrintRecord::class, PrintRecordPolicy::class);
         Gate::policy(Receipt::class, ReceiptPolicy::class);

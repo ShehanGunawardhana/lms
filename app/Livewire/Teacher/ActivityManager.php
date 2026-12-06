@@ -12,6 +12,7 @@ use App\Models\SchoolClass;
 use App\Models\User;
 use App\Services\DeadlineExtensionService;
 use App\Services\FileService;
+use App\Services\NotificationService;
 use App\Services\YoutubeService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -304,16 +305,21 @@ class ActivityManager extends Component
             'status' => $this->status,
         ];
 
+        $becamePublished = false;
+
         if ($this->editingActivityId) {
             /** @var Activity $activity */
             $activity = Activity::where('institution_id', $institutionId)->findOrFail($this->editingActivityId);
             $this->authorize('update', $activity);
+            $wasPublished = $activity->status === ActivityStatus::Published;
             $activity->update($data);
+            $becamePublished = ! $wasPublished && $this->status === ActivityStatus::Published->value;
             session()->flash('success', __('Activity updated successfully.'));
         } else {
             $this->authorize('create', Activity::class);
             $data['created_by'] = $user->id;
             $activity = Activity::create($data);
+            $becamePublished = $this->status === ActivityStatus::Published->value;
             session()->flash('success', __('New activity created successfully.'));
         }
 
@@ -383,6 +389,10 @@ class ActivityManager extends Component
         ActivityMaterial::where('activity_id', $activity->id)
             ->whereNotIn('id', $keptMaterialIds)
             ->delete();
+
+        if ($becamePublished) {
+            $this->notifyActivityPublished($activity);
+        }
 
         $this->showFormModal = false;
         $this->resetPage();
@@ -638,8 +648,40 @@ class ActivityManager extends Component
         $activity = Activity::where('institution_id', $institutionId)->findOrFail($id);
         $this->authorize('publish', $activity);
 
+        $wasPublished = $activity->status === ActivityStatus::Published;
         $activity->update(['status' => ActivityStatus::Published->value]);
+
+        if (! $wasPublished) {
+            $this->notifyActivityPublished($activity);
+        }
+
         session()->flash('success', __("Activity ':title' published.", ['title' => $activity->title]));
+    }
+
+    private function notifyActivityPublished(Activity $activity): void
+    {
+        $activity->loadMissing('schoolClass');
+        $schoolClass = $activity->schoolClass;
+        if ($schoolClass === null) {
+            return;
+        }
+
+        app(NotificationService::class)->notifyClassRecipients(
+            schoolClass: $schoolClass,
+            eventType: 'activity_material',
+            title: __('🎨 New Nursery Activity: :title', ['title' => $activity->title]),
+            message: __('A new activity ":title" has been published for :class.', [
+                'title' => $activity->title,
+                'class' => $schoolClass->title,
+            ]),
+            data: [
+                'activity_id' => $activity->id,
+                'class_id' => $schoolClass->id,
+            ],
+            url: route('parent.activities.show', ['activity' => $activity->id]),
+            includeStudents: false,
+            includeGuardians: true,
+        );
     }
 
     public function closeActivity(int $id): void

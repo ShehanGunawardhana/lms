@@ -6,10 +6,15 @@ namespace App\Services;
 
 use App\Enums\QuestionDifficulty;
 use App\Enums\QuizAttemptStatus;
+use App\Exports\TabularReportExport;
+use App\Models\Institution;
 use App\Models\Quiz;
 use App\Models\QuizAttempt;
 use App\Models\QuizAttemptAnswer;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Collection;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class QuizAnalyticsService
@@ -425,7 +430,7 @@ class QuizAnalyticsService
      */
     public function exportStudentResultsCsv(Quiz $quiz): StreamedResponse
     {
-        $students = $this->getStudentResults($quiz, sortBy: 'best_score', sortDir: 'desc');
+        $table = $this->buildStudentExportTable($quiz);
 
         $headers = [
             'Content-Type' => 'text/csv; charset=UTF-8',
@@ -435,7 +440,7 @@ class QuizAnalyticsService
             'Expires' => '0',
         ];
 
-        return new StreamedResponse(function () use ($students) {
+        return new StreamedResponse(function () use ($table) {
             $handle = fopen('php://output', 'w');
             if ($handle === false) {
                 return;
@@ -445,39 +450,134 @@ class QuizAnalyticsService
             fwrite($handle, "\xEF\xBB\xBF");
 
             // CSV Header Row
-            fputcsv($handle, [
-                'Student Name',
-                'Email',
-                'Admission No',
-                'Attempts Count',
-                'Best Score',
-                'Total Quiz Marks',
-                'Percentage (%)',
-                'Result Status',
-                'Latest Attempt Status',
-                'Latest Completed At',
-                'Time Spent (seconds)',
-                'Grading Status',
-            ]);
+            fputcsv($handle, $table['headings']);
 
-            foreach ($students as $row) {
-                fputcsv($handle, [
-                    $row['name'],
-                    $row['email'],
-                    $row['admission_number'] ?? 'N/A',
-                    $row['attempts_count'],
-                    $row['best_score'],
-                    $row['total_marks'],
-                    $row['best_percentage'].'%',
-                    $row['is_passed'] ? 'PASSED' : 'NOT PASSED',
-                    $row['latest_status_label'],
-                    $row['latest_completed_at'] ?? 'N/A',
-                    $row['latest_time_spent_seconds'],
-                    $row['is_fully_graded'] ? 'Fully Graded' : 'Pending Manual Review',
-                ]);
+            foreach ($table['rows'] as $row) {
+                fputcsv($handle, $row);
             }
 
             fclose($handle);
         }, 200, $headers);
+    }
+
+    /**
+     * Download an Excel workbook (.xlsx) of student quiz results & analytics.
+     */
+    public function exportStudentResultsXlsx(Quiz $quiz): BinaryFileResponse
+    {
+        $table = $this->buildStudentExportTable($quiz);
+
+        return Excel::download(
+            new TabularReportExport(
+                $table['headings'],
+                $table['rows'],
+                (string) __('Quiz Results - :title', ['title' => $quiz->title]),
+            ),
+            sprintf('quiz-%d-analytics-%s.xlsx', $quiz->id, now()->format('Ymd-His')),
+        );
+    }
+
+    /**
+     * Stream a PDF download of student quiz results & analytics.
+     */
+    public function exportStudentResultsPdf(Quiz $quiz): StreamedResponse
+    {
+        $table = $this->buildStudentExportTable($quiz);
+        $institution = Institution::query()->find($quiz->institution_id);
+        $quiz->loadMissing('schoolClass');
+
+        $studentCount = count($table['rows']);
+        $passRate = $studentCount > 0 ? round(($table['passCount'] / $studentCount) * 100, 1) : 0.0;
+
+        $filterParts = array_filter([
+            $quiz->schoolClass !== null ? __('Class: :c', ['c' => $quiz->schoolClass->title]) : null,
+            __('Total Marks: :m', ['m' => number_format((float) $quiz->total_marks, 1)]),
+        ]);
+
+        $pdf = Pdf::loadView('pdf.tabular-report', [
+            'institutionName' => $institution !== null ? $institution->name : (string) config('app.name', 'EduPortal'),
+            'title' => (string) __('Quiz Analytics: :title', ['title' => $quiz->title]),
+            'generatedAt' => now()->format('Y-m-d H:i'),
+            'filterSummary' => implode(' | ', $filterParts),
+            'kpis' => [
+                ['label' => (string) __('Students'), 'value' => $studentCount],
+                ['label' => (string) __('Passed'), 'value' => $table['passCount'], 'color' => '#059669'],
+                ['label' => (string) __('Pass Rate'), 'value' => "{$passRate}%", 'color' => '#4f46e5'],
+                ['label' => (string) __('Average Score'), 'value' => "{$table['avgPercentage']}%"],
+            ],
+            'headings' => $table['headings'],
+            'rows' => $table['rows'],
+        ])->setPaper('a4', 'landscape');
+
+        return response()->streamDownload(function () use ($pdf): void {
+            echo $pdf->output();
+        }, sprintf('quiz-%d-analytics-%s.pdf', $quiz->id, now()->format('Ymd-His')), [
+            'Content-Type' => 'application/pdf',
+        ]);
+    }
+
+    /**
+     * Build normalized headings, rows, and summary metrics for quiz result exports.
+     *
+     * @return array{
+     *     headings: list<string>,
+     *     rows: list<list<string|int|float>>,
+     *     passCount: int,
+     *     avgPercentage: float
+     * }
+     */
+    private function buildStudentExportTable(Quiz $quiz): array
+    {
+        $students = $this->getStudentResults($quiz, sortBy: 'best_score', sortDir: 'desc');
+
+        $headings = [
+            'Student Name',
+            'Email',
+            'Admission No',
+            'Attempts Count',
+            'Best Score',
+            'Total Quiz Marks',
+            'Percentage (%)',
+            'Result Status',
+            'Latest Attempt Status',
+            'Latest Completed At',
+            'Time Spent (seconds)',
+            'Grading Status',
+        ];
+
+        $rows = [];
+        $passCount = 0;
+        $sumPct = 0.0;
+
+        foreach ($students as $row) {
+            if ($row['is_passed']) {
+                $passCount++;
+            }
+            $sumPct += (float) $row['best_percentage'];
+
+            $rows[] = [
+                (string) $row['name'],
+                (string) $row['email'],
+                (string) ($row['admission_number'] ?? 'N/A'),
+                (int) $row['attempts_count'],
+                (float) $row['best_score'],
+                (float) $row['total_marks'],
+                $row['best_percentage'].'%',
+                $row['is_passed'] ? 'PASSED' : 'NOT PASSED',
+                (string) $row['latest_status_label'],
+                (string) ($row['latest_completed_at'] ?? 'N/A'),
+                (int) $row['latest_time_spent_seconds'],
+                $row['is_fully_graded'] ? 'Fully Graded' : 'Pending Manual Review',
+            ];
+        }
+
+        $count = count($rows);
+
+        return [
+            'headings' => $headings,
+            'rows' => $rows,
+            'passCount' => $passCount,
+            'avgPercentage' => $count > 0 ? round($sumPct / $count, 1) : 0.0,
+        ];
     }
 }

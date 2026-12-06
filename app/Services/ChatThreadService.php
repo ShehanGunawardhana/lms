@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\ChatReportStatus;
 use App\Enums\ChatThreadStatus;
 use App\Enums\ClassKind;
 use App\Enums\EnrollmentStatus;
@@ -11,18 +12,24 @@ use App\Enums\RoleName;
 use App\Events\ChatMessageSent;
 use App\Events\ChatThreadRead;
 use App\Models\ChatMessage;
+use App\Models\ChatReport;
 use App\Models\ChatThread;
 use App\Models\Enrollment;
 use App\Models\FileAsset;
+use App\Models\Institution;
 use App\Models\SchoolClass;
 use App\Models\Setting;
 use App\Models\Student;
+use App\Models\TeacherProfile;
 use App\Models\User;
 use App\Support\Scopes\InstitutionScope;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
 
 class ChatThreadService
@@ -353,7 +360,48 @@ class ChatThreadService
 
         ChatMessageSent::dispatch($loaded);
 
+        $this->dispatchNewMessagePortalNotification($thread, $loaded, $sender);
+
         return $loaded;
+    }
+
+    private function dispatchNewMessagePortalNotification(ChatThread $thread, ChatMessage $message, User $sender): void
+    {
+        $thread->loadMissing([
+            'schoolClass',
+            'teacher' => static fn ($q) => $q->withoutGlobalScope(InstitutionScope::class),
+            'guardian' => static fn ($q) => $q->withoutGlobalScope(InstitutionScope::class),
+            'student.user' => static fn ($q) => $q->withoutGlobalScope(InstitutionScope::class),
+        ]);
+
+        $recipient = (int) $sender->id === (int) $thread->teacher_id
+            ? ($thread->isParentThread() ? $thread->guardian : $thread->student?->user)
+            : $thread->teacher;
+
+        if ($recipient === null || (int) $recipient->id === (int) $sender->id || $recipient->isSuspended() || $recipient->isDeactivated()) {
+            return;
+        }
+
+        $preview = $message->body !== null && trim($message->body) !== ''
+            ? mb_strimwidth(trim($message->body), 0, 120, '...')
+            : __('Sent a file attachment');
+
+        app(NotificationService::class)->send(
+            user: $recipient,
+            eventType: 'chat_message',
+            title: __('💬 New Message from :sender', ['sender' => $sender->name]),
+            message: __(':class: :preview', [
+                'class' => $thread->schoolClass->title ?? __('Private Chat'),
+                'preview' => $preview,
+            ]),
+            data: [
+                'institution_id' => $thread->institution_id,
+                'thread_id' => $thread->id,
+                'message_id' => $message->id,
+                'sender_id' => $sender->id,
+            ],
+            url: route('chat.index', ['thread' => $thread->id]),
+        );
     }
 
     /**
@@ -390,8 +438,8 @@ class ChatThreadService
     {
         $sameInstitution = (int) $actor->institution_id === (int) $thread->institution_id;
         $isAssignedTeacher = $sameInstitution && (int) $actor->id === (int) $thread->teacher_id;
-        $isAuditor = ($sameInstitution || $actor->hasRole(RoleName::SuperAdmin->value))
-            && $actor->hasAnyRole([RoleName::SuperAdmin->value, RoleName::Admin->value]);
+        $isAuditor = $actor->hasRole(RoleName::SuperAdmin->value)
+            || ($sameInstitution && $actor->hasRole(RoleName::Admin->value) && $actor->can('chat.audit'));
 
         if (! $isAssignedTeacher && ! $isAuditor) {
             throw new AuthorizationException(__('Only the class teacher or an administrator can close this chat thread.'));
@@ -731,6 +779,635 @@ class ChatThreadService
         if (! $eval['allowed']) {
             throw new AuthorizationException($eval['message']);
         }
+
+        if ((int) $sender->id !== (int) $teacher->id) {
+            $availability = $this->getTeacherAvailability($teacher, (int) $thread->institution_id);
+            if ($availability['configured'] && $availability['block_outside_hours'] && ! $availability['is_available_now']) {
+                throw new AuthorizationException(__('Messages can only be sent during the teacher\'s availability hours (:hours).', [
+                    'hours' => $availability['label'] ?? '',
+                ]));
+            }
+        }
+    }
+
+    /**
+     * Report a chat message for child-safety review and flag it immediately (§11).
+     *
+     * @throws AuthorizationException
+     * @throws InvalidArgumentException
+     */
+    public function reportMessage(ChatMessage $message, User $reporter, string $reason): ChatReport
+    {
+        if (! Gate::forUser($reporter)->allows('report', $message)) {
+            throw new AuthorizationException(__('You are not authorized to report this message.'));
+        }
+
+        $trimmedReason = trim($reason);
+        if (mb_strlen($trimmedReason) < 5) {
+            throw new InvalidArgumentException(__('Please provide a reason of at least 5 characters.'));
+        }
+
+        $alreadyOpen = ChatReport::withoutGlobalScope(InstitutionScope::class)
+            ->where('institution_id', $message->institution_id)
+            ->where('message_id', $message->id)
+            ->where('reported_by', $reporter->id)
+            ->where('status', ChatReportStatus::Open->value)
+            ->exists();
+
+        if ($alreadyOpen) {
+            throw new InvalidArgumentException(__('You have already reported this message for review.'));
+        }
+
+        /** @var ChatReport $report */
+        $report = DB::transaction(function () use ($message, $reporter, $trimmedReason): ChatReport {
+            $created = ChatReport::create([
+                'institution_id' => $message->institution_id,
+                'message_id' => $message->id,
+                'reported_by' => $reporter->id,
+                'reason' => $trimmedReason,
+                'status' => ChatReportStatus::Open,
+            ]);
+
+            if ($message->flagged_at === null) {
+                $message->update([
+                    'flagged_at' => now(),
+                    'flagged_by' => $reporter->id,
+                ]);
+            }
+
+            return $created;
+        });
+
+        audit(
+            'chat.message.reported',
+            "Reported chat message #{$message->id} in thread #{$message->thread_id}",
+            $report,
+            [
+                'thread_id' => $message->thread_id,
+                'message_id' => $message->id,
+                'report_id' => $report->id,
+                'reason' => $trimmedReason,
+            ],
+            $reporter,
+        );
+
+        return $report;
+    }
+
+    /**
+     * Resolve effective teacher availability hours (per-teacher TeacherProfile overrides institution `chat.hours`).
+     *
+     * @return array{
+     *     configured: bool,
+     *     source: 'teacher'|'institution'|null,
+     *     start: string|null,
+     *     end: string|null,
+     *     days: list<int>,
+     *     block_outside_hours: bool,
+     *     timezone: string,
+     *     label: string|null,
+     *     is_available_now: bool
+     * }
+     */
+    public function getTeacherAvailability(User $teacher, ?int $institutionId = null, ?CarbonInterface $at = null): array
+    {
+        $resolvedInstitutionId = $institutionId ?? ($teacher->institution_id !== null ? (int) $teacher->institution_id : null);
+        $institution = $resolvedInstitutionId !== null ? Institution::query()->find($resolvedInstitutionId) : null;
+        $timezone = $institution !== null && $institution->timezone !== '' ? $institution->timezone : config('app.timezone', 'UTC');
+
+        $profile = TeacherProfile::withoutGlobalScope(InstitutionScope::class)
+            ->when($resolvedInstitutionId !== null, fn ($q) => $q->where('institution_id', $resolvedInstitutionId))
+            ->where('user_id', $teacher->id)
+            ->first();
+
+        $parsed = null;
+        $source = null;
+
+        if ($profile !== null && $profile->chat_hours !== null) {
+            $parsed = $this->parseHoursConfig($profile->chat_hours);
+            if ($parsed !== null) {
+                $source = 'teacher';
+            }
+        }
+
+        if ($parsed === null && $resolvedInstitutionId !== null) {
+            $setting = Setting::query()
+                ->where('institution_id', $resolvedInstitutionId)
+                ->where('key', 'chat.hours')
+                ->first();
+
+            $rawInstitutionHours = $setting !== null ? $setting->getTypedValue() : config('portal.chat.hours');
+            $parsed = $this->parseHoursConfig($rawInstitutionHours);
+            if ($parsed !== null) {
+                $source = 'institution';
+            }
+        } elseif ($parsed === null) {
+            $parsed = $this->parseHoursConfig(config('portal.chat.hours'));
+            if ($parsed !== null) {
+                $source = 'institution';
+            }
+        }
+
+        if ($parsed === null) {
+            return [
+                'configured' => false,
+                'source' => null,
+                'start' => null,
+                'end' => null,
+                'days' => [],
+                'block_outside_hours' => false,
+                'timezone' => $timezone,
+                'label' => null,
+                'is_available_now' => true,
+            ];
+        }
+
+        $localNow = ($at ?? CarbonImmutable::now())->setTimezone($timezone);
+        $isAvailable = $this->isWithinAvailabilityWindow(
+            $parsed['start'],
+            $parsed['end'],
+            $parsed['days'],
+            $localNow,
+        );
+
+        return [
+            'configured' => true,
+            'source' => $source,
+            'start' => $parsed['start'],
+            'end' => $parsed['end'],
+            'days' => $parsed['days'],
+            'block_outside_hours' => $parsed['block_outside_hours'],
+            'timezone' => $timezone,
+            'label' => $this->formatAvailabilityLabel($parsed['start'], $parsed['end'], $parsed['days'], $timezone),
+            'is_available_now' => $isAvailable,
+        ];
+    }
+
+    /**
+     * Save or clear optional chat availability hours for a teacher/lecturer (§11).
+     *
+     * @param  list<int|string>  $days
+     * @return array{start: string, end: string, days: list<int>, block_outside_hours: bool}|null
+     *
+     * @throws AuthorizationException
+     * @throws InvalidArgumentException
+     */
+    public function saveTeacherAvailability(
+        User $teacher,
+        ?string $start,
+        ?string $end,
+        array $days = [1, 2, 3, 4, 5],
+        bool $blockOutsideHours = false,
+        bool $clear = false,
+    ): ?array {
+        if (! $teacher->hasRole(RoleName::Teacher->value) || $teacher->institution_id === null) {
+            throw new AuthorizationException(__('Only teachers and lecturers can configure availability hours.'));
+        }
+
+        /** @var TeacherProfile $profile */
+        $profile = TeacherProfile::withoutGlobalScope(InstitutionScope::class)->firstOrCreate(
+            [
+                'institution_id' => (int) $teacher->institution_id,
+                'user_id' => $teacher->id,
+            ],
+            [
+                'portfolio_status' => 'draft',
+            ],
+        );
+
+        if ($clear || trim((string) $start) === '' || trim((string) $end) === '') {
+            $profile->update(['chat_hours' => null]);
+
+            audit(
+                'chat.availability.cleared',
+                'Cleared teacher private chat availability hours',
+                $profile,
+                [],
+                $teacher,
+            );
+
+            return null;
+        }
+
+        $cleanStart = trim((string) $start);
+        $cleanEnd = trim((string) $end);
+
+        if (! $this->isValidTimeString($cleanStart) || ! $this->isValidTimeString($cleanEnd) || $cleanStart === $cleanEnd) {
+            throw new InvalidArgumentException(__('Please provide valid 24-hour start and end times (HH:MM) that differ.'));
+        }
+
+        $normalizedDays = array_values(array_unique(array_filter(
+            array_map(static fn (int|string $d): int => (int) $d, $days),
+            static fn (int $d): bool => $d >= 1 && $d <= 7,
+        )));
+        sort($normalizedDays);
+
+        if ($normalizedDays === []) {
+            throw new InvalidArgumentException(__('Select at least one day of the week for availability hours.'));
+        }
+
+        $payload = [
+            'start' => $cleanStart,
+            'end' => $cleanEnd,
+            'days' => $normalizedDays,
+            'block_outside_hours' => $blockOutsideHours,
+        ];
+
+        $profile->update(['chat_hours' => $payload]);
+
+        audit(
+            'chat.availability.updated',
+            "Updated teacher private chat availability hours to {$cleanStart}-{$cleanEnd}",
+            $profile,
+            $payload,
+            $teacher,
+        );
+
+        return $payload;
+    }
+
+    /**
+     * Enforce `chat.retention_days` by soft-deleting expired unflagged messages while preserving flagged evidence (§11, §14).
+     *
+     * @return array{
+     *     institutions: int,
+     *     messages_soft_deleted: int,
+     *     messages_skipped_flagged: int,
+     *     threads_soft_deleted: int
+     * }
+     */
+    public function enforceRetention(?int $institutionId = null, ?int $retentionDaysOverride = null): array
+    {
+        $institutions = Institution::query()
+            ->when($institutionId !== null, fn ($q) => $q->where('id', $institutionId))
+            ->get();
+
+        $summary = [
+            'institutions' => $institutions->count(),
+            'messages_soft_deleted' => 0,
+            'messages_skipped_flagged' => 0,
+            'threads_soft_deleted' => 0,
+        ];
+
+        foreach ($institutions as $institution) {
+            $days = $retentionDaysOverride ?? $this->resolveRetentionDays($institution->id);
+            if ($days <= 0) {
+                continue;
+            }
+
+            $cutoff = now()->subDays($days);
+
+            $skippedFlagged = ChatMessage::withoutGlobalScope(InstitutionScope::class)
+                ->where('institution_id', $institution->id)
+                ->whereNull('deleted_at')
+                ->where('created_at', '<', $cutoff)
+                ->where(function ($q): void {
+                    $q->whereNotNull('flagged_at')
+                        ->orWhereHas('reports', static fn ($rq) => $rq->where('status', ChatReportStatus::Open->value));
+                })
+                ->count();
+
+            $deletedMessages = ChatMessage::withoutGlobalScope(InstitutionScope::class)
+                ->where('institution_id', $institution->id)
+                ->whereNull('deleted_at')
+                ->where('created_at', '<', $cutoff)
+                ->whereNull('flagged_at')
+                ->whereDoesntHave('reports', static fn ($rq) => $rq->where('status', ChatReportStatus::Open->value))
+                ->delete();
+
+            $deletedMessagesCount = is_int($deletedMessages) ? $deletedMessages : 0;
+
+            $deletedThreads = ChatThread::withoutGlobalScope(InstitutionScope::class)
+                ->where('institution_id', $institution->id)
+                ->whereNull('deleted_at')
+                ->where(function ($q) use ($cutoff): void {
+                    $q->where('last_message_at', '<', $cutoff)
+                        ->orWhere(function ($sq) use ($cutoff): void {
+                            $sq->whereNull('last_message_at')
+                                ->where('created_at', '<', $cutoff);
+                        });
+                })
+                ->whereDoesntHave('messages', static fn ($mq) => $mq->whereNull('deleted_at'))
+                ->whereDoesntHave('messages', static fn ($mq) => $mq->withTrashed()->whereNotNull('flagged_at'))
+                ->delete();
+
+            $deletedThreadsCount = is_int($deletedThreads) ? $deletedThreads : 0;
+
+            $summary['messages_skipped_flagged'] += $skippedFlagged;
+            $summary['messages_soft_deleted'] += $deletedMessagesCount;
+            $summary['threads_soft_deleted'] += $deletedThreadsCount;
+
+            if ($deletedMessagesCount > 0 || $deletedThreadsCount > 0) {
+                audit(
+                    'chat.retention.enforced',
+                    "Enforced {$days}-day chat retention for institution '{$institution->name}'",
+                    $institution,
+                    [
+                        'institution_id' => $institution->id,
+                        'retention_days' => $days,
+                        'messages_soft_deleted' => $deletedMessagesCount,
+                        'messages_skipped_flagged' => $skippedFlagged,
+                        'threads_soft_deleted' => $deletedThreadsCount,
+                    ],
+                );
+            }
+        }
+
+        return $summary;
+    }
+
+    private function resolveRetentionDays(int $institutionId): int
+    {
+        $setting = Setting::query()
+            ->where('institution_id', $institutionId)
+            ->where('key', 'chat.retention_days')
+            ->first();
+
+        if ($setting !== null) {
+            return (int) $setting->getTypedValue();
+        }
+
+        return (int) config('portal.chat.retention_days', 365);
+    }
+
+    /**
+     * @return array{start: string, end: string, days: list<int>, block_outside_hours: bool}|null
+     */
+    private function parseHoursConfig(mixed $raw): ?array
+    {
+        if ($raw === null || $raw === '') {
+            return null;
+        }
+
+        if (is_string($raw)) {
+            $trimmed = trim($raw);
+            if ($trimmed === '' || strtolower($trimmed) === 'null') {
+                return null;
+            }
+
+            if (str_starts_with($trimmed, '{')) {
+                $decoded = json_decode($trimmed, true);
+                if (! is_array($decoded)) {
+                    return null;
+                }
+                $raw = $decoded;
+            } elseif (preg_match('/^(\d{2}:\d{2})\s*[-–]\s*(\d{2}:\d{2})$/', $trimmed, $matches) === 1) {
+                return [
+                    'start' => $matches[1],
+                    'end' => $matches[2],
+                    'days' => [1, 2, 3, 4, 5, 6, 7],
+                    'block_outside_hours' => false,
+                ];
+            } else {
+                return null;
+            }
+        }
+
+        if (! is_array($raw)) {
+            return null;
+        }
+
+        $start = isset($raw['start']) && is_string($raw['start']) ? trim($raw['start']) : '';
+        $end = isset($raw['end']) && is_string($raw['end']) ? trim($raw['end']) : '';
+
+        if (! $this->isValidTimeString($start) || ! $this->isValidTimeString($end) || $start === $end) {
+            return null;
+        }
+
+        $rawDays = $raw['days'] ?? [1, 2, 3, 4, 5, 6, 7];
+        $days = is_array($rawDays)
+            ? array_values(array_unique(array_filter(
+                array_map(static fn (mixed $d): int => (int) $d, $rawDays),
+                static fn (int $d): bool => $d >= 1 && $d <= 7,
+            )))
+            : [1, 2, 3, 4, 5, 6, 7];
+        sort($days);
+
+        if ($days === []) {
+            $days = [1, 2, 3, 4, 5, 6, 7];
+        }
+
+        $blockOutside = filter_var(
+            $raw['block_outside_hours'] ?? ($raw['enforce'] ?? false),
+            FILTER_VALIDATE_BOOLEAN,
+        );
+
+        return [
+            'start' => $start,
+            'end' => $end,
+            'days' => $days,
+            'block_outside_hours' => $blockOutside,
+        ];
+    }
+
+    private function isValidTimeString(string $time): bool
+    {
+        if (preg_match('/^([01]\d|2[0-3]):([0-5]\d)$/', $time) === 1) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  list<int>  $days
+     */
+    private function isWithinAvailabilityWindow(string $start, string $end, array $days, CarbonInterface $localNow): bool
+    {
+        if (! in_array($localNow->dayOfWeekIso, $days, true)) {
+            return false;
+        }
+
+        $currentMinutes = ($localNow->hour * 60) + $localNow->minute;
+        [$sHour, $sMin] = array_map('intval', explode(':', $start));
+        [$eHour, $eMin] = array_map('intval', explode(':', $end));
+
+        $startMinutes = ($sHour * 60) + $sMin;
+        $endMinutes = ($eHour * 60) + $eMin;
+
+        if ($startMinutes < $endMinutes) {
+            return $currentMinutes >= $startMinutes && $currentMinutes <= $endMinutes;
+        }
+
+        return $currentMinutes >= $startMinutes || $currentMinutes <= $endMinutes;
+    }
+
+    /**
+     * @param  list<int>  $days
+     */
+    private function formatAvailabilityLabel(string $start, string $end, array $days, string $timezone): string
+    {
+        $dayNames = [
+            1 => __('Mon'),
+            2 => __('Tue'),
+            3 => __('Wed'),
+            4 => __('Thu'),
+            5 => __('Fri'),
+            6 => __('Sat'),
+            7 => __('Sun'),
+        ];
+
+        $daysLabel = count($days) === 7
+            ? __('Daily')
+            : ($days === [1, 2, 3, 4, 5]
+                ? __('Mon–Fri')
+                : implode(', ', array_map(static fn (int $d): string => (string) ($dayNames[$d] ?? $d), $days)));
+
+        return "{$daysLabel}, {$start}–{$end} ({$timezone})";
+    }
+
+    /**
+     * Record that an authorized auditor opened the chat audit console (§11, §14).
+     *
+     * @throws AuthorizationException
+     */
+    public function recordAuditDirectoryView(User $auditor, ?int $institutionId = null): void
+    {
+        if (! $auditor->hasRole(RoleName::SuperAdmin->value) && ! $auditor->can('chat.audit')) {
+            throw new AuthorizationException(__('You do not have permission to audit private chats.'));
+        }
+
+        $targetInstitutionId = $institutionId ?? ($auditor->institution_id !== null ? (int) $auditor->institution_id : null);
+
+        audit(
+            'chat.audit.directory_viewed',
+            'Opened admin private chat audit console',
+            $auditor,
+            ['institution_id' => $targetInstitutionId],
+            $auditor,
+        );
+    }
+
+    /**
+     * Authorize and audit-log inspection of a private 1:1 chat thread by a `chat.audit` administrator (§11, §14).
+     *
+     * @throws AuthorizationException
+     */
+    public function viewThreadAudit(ChatThread $thread, User $auditor, string $context = 'audit_inspection'): ChatThread
+    {
+        if (! Gate::forUser($auditor)->allows('audit', $thread)) {
+            throw new AuthorizationException(__('You are not authorized to audit this chat thread.'));
+        }
+
+        audit(
+            'chat.audit.thread_viewed',
+            "Audited private chat thread #{$thread->id}",
+            $thread,
+            [
+                'institution_id' => $thread->institution_id,
+                'thread_id' => $thread->id,
+                'class_id' => $thread->class_id,
+                'teacher_id' => $thread->teacher_id,
+                'student_id' => $thread->student_id,
+                'guardian_user_id' => $thread->guardian_user_id,
+                'context' => $context,
+            ],
+            $auditor,
+        );
+
+        return $thread->fresh(['schoolClass', 'student', 'teacher', 'guardian']) ?? $thread;
+    }
+
+    /**
+     * Review or dismiss a flagged chat report with audit trail and optional thread closure (§11, §14).
+     *
+     * @throws AuthorizationException
+     * @throws InvalidArgumentException
+     */
+    public function reviewChatReport(
+        ChatReport $report,
+        User $reviewer,
+        ChatReportStatus $decision,
+        ?string $notes = null,
+        bool $clearMessageFlag = false,
+        bool $closeThread = false,
+    ): ChatReport {
+        if (! Gate::forUser($reviewer)->allows('review', $report)) {
+            throw new AuthorizationException(__('You are not authorized to review this chat report.'));
+        }
+
+        if ($decision === ChatReportStatus::Open) {
+            throw new InvalidArgumentException(__('A report decision must be Reviewed or Dismissed.'));
+        }
+
+        $trimmedNotes = $notes !== null ? trim($notes) : null;
+        if ($trimmedNotes === '') {
+            $trimmedNotes = null;
+        }
+
+        $flagCleared = false;
+        $threadClosed = false;
+
+        DB::transaction(function () use (
+            $report,
+            $reviewer,
+            $decision,
+            $trimmedNotes,
+            $clearMessageFlag,
+            $closeThread,
+            &$flagCleared,
+            &$threadClosed,
+        ): void {
+            $report->update([
+                'status' => $decision,
+                'reviewed_by' => $reviewer->id,
+                'reviewed_at' => now(),
+                'resolution_notes' => $trimmedNotes,
+            ]);
+
+            /** @var ChatMessage|null $message */
+            $message = $report->message()
+                ->withoutGlobalScope(InstitutionScope::class)
+                ->withTrashed()
+                ->first();
+
+            if ($message !== null && $decision === ChatReportStatus::Dismissed && $clearMessageFlag) {
+                $otherOpenReports = ChatReport::withoutGlobalScope(InstitutionScope::class)
+                    ->where('message_id', $message->id)
+                    ->where('id', '!=', $report->id)
+                    ->where('status', ChatReportStatus::Open->value)
+                    ->exists();
+
+                if (! $otherOpenReports && $message->flagged_at !== null) {
+                    $message->update([
+                        'flagged_at' => null,
+                        'flagged_by' => null,
+                    ]);
+                    $flagCleared = true;
+                }
+            }
+
+            if ($closeThread && $message !== null) {
+                /** @var ChatThread|null $thread */
+                $thread = $message->thread()
+                    ->withoutGlobalScope(InstitutionScope::class)
+                    ->withTrashed()
+                    ->first();
+
+                if ($thread !== null && $thread->status !== ChatThreadStatus::Closed) {
+                    $this->closeThread($thread, $reviewer);
+                    $threadClosed = true;
+                }
+            }
+        });
+
+        audit(
+            'chat.report.reviewed',
+            "Marked chat report #{$report->id} as {$decision->value}",
+            $report,
+            [
+                'institution_id' => $report->institution_id,
+                'report_id' => $report->id,
+                'message_id' => $report->message_id,
+                'decision' => $decision->value,
+                'resolution_notes' => $trimmedNotes,
+                'flag_cleared' => $flagCleared,
+                'thread_closed' => $threadClosed,
+            ],
+            $reviewer,
+        );
+
+        return $report->fresh(['message.thread', 'reporter', 'reviewer']) ?? $report;
     }
 
     private function hasActiveEnrollment(int $institutionId, int $classId, int $studentId): bool

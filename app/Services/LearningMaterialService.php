@@ -196,7 +196,34 @@ class LearningMaterialService
             }
         }
 
-        return $material->fresh(['schoolClass', 'session', 'file', 'quiz', 'createdBy']) ?? $material;
+        $createdMaterial = $material->fresh(['schoolClass', 'session', 'file', 'quiz', 'createdBy']) ?? $material;
+
+        try {
+            app(NotificationService::class)->notifyClassRecipients(
+                schoolClass: $schoolClass,
+                eventType: 'activity_material',
+                title: __('📚 New Lecture Material: :title', ['title' => $createdMaterial->title]),
+                message: __('New :kind material ":title" was published for :class.', [
+                    'kind' => $kind->shortLabel(),
+                    'title' => $createdMaterial->title,
+                    'class' => $schoolClass->title,
+                ]),
+                data: [
+                    'material_id' => $createdMaterial->id,
+                    'class_id' => $schoolClass->id,
+                    'session_id' => $session?->id,
+                    'kind' => $kind->value,
+                ],
+                url: route('student.materials.index', ['class_id' => $schoolClass->id]),
+                includeStudents: true,
+                includeGuardians: true,
+                excludeUserId: $actor->id,
+            );
+        } catch (\Throwable) {
+            // Do not fail material persistence if downstream notification delivery errors
+        }
+
+        return $createdMaterial;
     }
 
     /**
@@ -367,7 +394,34 @@ class LearningMaterialService
             }
         }
 
-        return $material->fresh(['schoolClass', 'session', 'file', 'quiz', 'createdBy']) ?? $material;
+        $createdMaterial = $material->fresh(['schoolClass', 'session', 'file', 'quiz', 'createdBy']) ?? $material;
+
+        try {
+            app(NotificationService::class)->notifyClassRecipients(
+                schoolClass: $schoolClass,
+                eventType: 'activity_material',
+                title: __('📚 New Lecture Material: :title', ['title' => $createdMaterial->title]),
+                message: __('New :kind material ":title" was published for :class.', [
+                    'kind' => $kind->shortLabel(),
+                    'title' => $createdMaterial->title,
+                    'class' => $schoolClass->title,
+                ]),
+                data: [
+                    'material_id' => $createdMaterial->id,
+                    'class_id' => $schoolClass->id,
+                    'session_id' => $session?->id,
+                    'kind' => $kind->value,
+                ],
+                url: route('student.materials.index', ['class_id' => $schoolClass->id]),
+                includeStudents: true,
+                includeGuardians: true,
+                excludeUserId: $actor->id,
+            );
+        } catch (\Throwable) {
+            // Do not fail material persistence if downstream notification delivery errors
+        }
+
+        return $createdMaterial;
     }
 
     public function toggleFlag(LearningMaterial $material, string $flag, User $actor): LearningMaterial

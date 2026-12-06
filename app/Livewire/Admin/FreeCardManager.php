@@ -12,6 +12,7 @@ use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\FreeCardService;
+use App\Services\PortalReportsService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -19,6 +20,8 @@ use Illuminate\Support\Carbon;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 use Livewire\WithPagination;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 #[Layout('layouts.app')]
 class FreeCardManager extends Component
@@ -371,6 +374,56 @@ class FreeCardManager extends Component
         session()->flash('success', __('Free card details updated.'));
 
         $this->closeEditModal();
+    }
+
+    public function exportCsv(PortalReportsService $reports): StreamedResponse
+    {
+        return $reports->streamCsv(
+            $this->buildFilteredReport($reports),
+            'free-cards-report',
+        );
+    }
+
+    public function exportXlsx(PortalReportsService $reports): BinaryFileResponse
+    {
+        return $reports->downloadXlsx(
+            $this->buildFilteredReport($reports),
+            'free-cards-report',
+        );
+    }
+
+    public function exportPdf(PortalReportsService $reports): StreamedResponse
+    {
+        $institutionId = current_institution_id() ?? 1;
+
+        return $reports->streamPdf(
+            $this->buildFilteredReport($reports),
+            $institutionId,
+            'free-cards-report',
+        );
+    }
+
+    /**
+     * @return array{
+     *     title: string,
+     *     headings: list<string>,
+     *     rows: list<list<string|int|float>>,
+     *     kpis: list<array{label: string, value: string|int, color?: string}>,
+     *     filters: list<string>
+     * }
+     */
+    private function buildFilteredReport(PortalReportsService $reports): array
+    {
+        $institutionId = current_institution_id() ?? 1;
+
+        return $reports->buildFreeCardReport(
+            institutionId: $institutionId,
+            status: $this->statusFilter,
+            type: $this->typeFilter,
+            classId: $this->classFilter,
+            onlyReviewDue: $this->onlyReviewDue,
+            search: $this->search !== '' ? $this->search : null,
+        );
     }
 
     public function render(): View

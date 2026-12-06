@@ -17,6 +17,7 @@ use App\Models\QuizQuestion;
 use App\Models\SchoolClass;
 use App\Models\Tag;
 use App\Models\User;
+use App\Services\NotificationService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -394,9 +395,12 @@ class QuizBuilder extends Component
         /** @var User $user */
         $user = auth()->user();
 
+        $wasPublished = false;
+
         if ($this->isEditing && $this->editingQuizId !== null) {
             $quiz = Quiz::where('institution_id', $institutionId)->findOrFail($this->editingQuizId);
             Gate::authorize('update', $quiz);
+            $wasPublished = $quiz->status === QuizStatus::Published;
         } else {
             Gate::authorize('create', Quiz::class);
             $quiz = new Quiz;
@@ -511,6 +515,10 @@ class QuizBuilder extends Component
             }
         });
 
+        if (! $wasPublished && $quiz->status === QuizStatus::Published) {
+            $this->notifyQuizPublished($quiz);
+        }
+
         $this->showQuizModal = false;
         session()->flash('success', $this->isEditing ? __('Quiz updated successfully.') : __('Quiz created successfully.'));
     }
@@ -534,8 +542,42 @@ class QuizBuilder extends Component
             }
             $quiz->status = QuizStatus::Published;
             $quiz->save();
+            $this->notifyQuizPublished($quiz);
             session()->flash('success', __('Quiz published successfully.'));
         }
+    }
+
+    private function notifyQuizPublished(Quiz $quiz): void
+    {
+        $quiz->loadMissing(['schoolClass', 'activity.schoolClass', 'classSession.schoolClass']);
+        $schoolClass = $quiz->schoolClass;
+        if ($schoolClass === null && $quiz->activity !== null) {
+            $schoolClass = $quiz->activity->schoolClass;
+        }
+        if ($schoolClass === null && $quiz->classSession !== null) {
+            $schoolClass = $quiz->classSession->schoolClass;
+        }
+
+        if ($schoolClass === null) {
+            return;
+        }
+
+        app(NotificationService::class)->notifyClassRecipients(
+            schoolClass: $schoolClass,
+            eventType: 'activity_material',
+            title: __('🧪 New Quiz Available: :title', ['title' => $quiz->title]),
+            message: __('A new quiz ":title" is now open for :class.', [
+                'title' => $quiz->title,
+                'class' => $schoolClass->title,
+            ]),
+            data: [
+                'quiz_id' => $quiz->id,
+                'class_id' => $schoolClass->id,
+            ],
+            url: route('quizzes.show', ['quiz' => $quiz->id]),
+            includeStudents: true,
+            includeGuardians: true,
+        );
     }
 
     public function duplicateQuiz(int $id): void

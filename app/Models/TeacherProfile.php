@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $qualifications
  * @property array<string>|null $subjects
  * @property list<array{title: string, description: string, url: string, type: string}>|null $sample_materials
+ * @property array{start?: string, end?: string, days?: list<int>, block_outside_hours?: bool}|null $chat_hours
  * @property int|null $photo_file_id
  * @property string $portfolio_status
  * @property Carbon|null $published_at
@@ -39,6 +40,7 @@ class TeacherProfile extends Model
         'qualifications',
         'subjects',
         'sample_materials',
+        'chat_hours',
         'photo_file_id',
         'portfolio_status',
         'published_at',
@@ -52,6 +54,7 @@ class TeacherProfile extends Model
         return [
             'subjects' => 'array',
             'sample_materials' => 'array',
+            'chat_hours' => 'array',
             'published_at' => 'datetime',
         ];
     }

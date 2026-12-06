@@ -250,6 +250,7 @@
                             <th class="py-2.5 px-3 text-center w-24">🔔 {{ __('In-App') }}</th>
                             <th class="py-2.5 px-3 text-center w-24">📱 {{ __('SMS') }}</th>
                             <th class="py-2.5 px-3 text-center w-24">💬 {{ __('WhatsApp') }}</th>
+                            <th class="py-2.5 px-3 text-center w-24">📲 {{ __('Push') }}</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
@@ -296,6 +297,16 @@
                                         type="button" 
                                         wire:click="toggleNotification('{{ $key }}', 'whatsapp')"
                                         class="p-1 rounded-lg transition-colors cursor-pointer {{ ($preferences[$key]['whatsapp'] ?? true) ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-400' }}">
+                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
+                                    </button>
+                                </td>
+
+                                <!-- PWA Push -->
+                                <td class="py-3 px-3 text-center">
+                                    <button 
+                                        type="button" 
+                                        wire:click="toggleNotification('{{ $key }}', 'push')"
+                                        class="p-1 rounded-lg transition-colors cursor-pointer {{ ($preferences[$key]['push'] ?? true) ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-400' }}">
                                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
                                     </button>
                                 </td>

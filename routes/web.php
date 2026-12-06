@@ -7,22 +7,28 @@ use App\Http\Controllers\FileDownloadController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\MaterialFileController;
 use App\Http\Controllers\PhoneVerificationController;
+use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\StudentIdCardController;
 use App\Http\Responses\LoginResponse;
 use App\Livewire\Admin\AcademicRolloverManager;
 use App\Livewire\Admin\AcademicStructureManager;
+use App\Livewire\Admin\AnnouncementManager;
 use App\Livewire\Admin\AttendanceReportManager;
 use App\Livewire\Admin\AuditLogViewer;
+use App\Livewire\Admin\ChatAuditViewer;
 use App\Livewire\Admin\ClassEnrollmentManager;
 use App\Livewire\Admin\ClassManager;
 use App\Livewire\Admin\ClassScheduleManager;
 use App\Livewire\Admin\DailyPrintReport;
 use App\Livewire\Admin\FreeCardManager;
 use App\Livewire\Admin\ManualAttendanceManager;
+use App\Livewire\Admin\NotificationTemplateManager;
 use App\Livewire\Admin\NurseryStudentManager;
 use App\Livewire\Admin\ParentApprovalsQueue;
+use App\Livewire\Admin\PortalSettingsManager;
 use App\Livewire\Admin\PortfolioReviewQueue;
+use App\Livewire\Admin\ReportsHub;
 use App\Livewire\Admin\ReprintApprovalQueue;
 use App\Livewire\Admin\StudentRegistrationManager;
 use App\Livewire\Admin\TeacherInvite;
@@ -45,7 +51,9 @@ use App\Livewire\Public\ClassCatalog;
 use App\Livewire\Public\LecturerDirectory;
 use App\Livewire\Public\LecturerPortfolioPage;
 use App\Livewire\Public\PublicApplicationForm;
+use App\Livewire\Shared\AnnouncementBoard;
 use App\Livewire\Shared\ChatInbox;
+use App\Livewire\Shared\NotificationCentre;
 use App\Livewire\Station\AttendanceStation;
 use App\Livewire\Station\PrintingStation;
 use App\Livewire\Student\AssignmentList;
@@ -475,6 +483,26 @@ Route::middleware(['auth'])->group(function () {
         ->middleware(['role:teacher|parent|student'])
         ->name('chat.index');
 
+    // Institution, Class & Group Announcements (§12, T-14.2)
+    Route::get('/announcements', AnnouncementBoard::class)
+        ->middleware(['two_factor.enforce'])
+        ->name('announcements.index');
+
+    Route::get('/admin/announcements', AnnouncementManager::class)
+        ->middleware(['role:super_admin|admin|teacher', 'two_factor.enforce'])
+        ->name('admin.announcements');
+
+    // In-App Notification Centre & PWA Web Push Subscriptions (§12, T-14.3)
+    Route::get('/notifications', NotificationCentre::class)
+        ->middleware(['two_factor.enforce'])
+        ->name('notifications.index');
+
+    Route::post('/notifications/push-subscriptions', [PushSubscriptionController::class, 'store'])
+        ->name('push-subscriptions.store');
+
+    Route::delete('/notifications/push-subscriptions', [PushSubscriptionController::class, 'destroy'])
+        ->name('push-subscriptions.destroy');
+
     // File Management
     Route::post('/files/upload/chunk', [ChunkUploadController::class, 'upload'])
         ->name('files.chunk-upload');
@@ -496,4 +524,24 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/admin/audit', AuditLogViewer::class)
         ->middleware(['permission:audit.view', 'two_factor.enforce'])
         ->name('admin.audit');
+
+    // Admin Private Chat Audit & Flagged Reports (§11, §14, T-13.4)
+    Route::get('/admin/chat-audit/{thread?}', ChatAuditViewer::class)
+        ->middleware(['permission:chat.audit', 'two_factor.enforce'])
+        ->name('admin.chat-audit');
+
+    // Admin Notification Templates (§13, T-14.4)
+    Route::get('/admin/notification-templates', NotificationTemplateManager::class)
+        ->middleware(['permission:settings.manage', 'two_factor.enforce'])
+        ->name('admin.notification-templates');
+
+    // Institution & Portal Settings (§13, §19, T-15.1)
+    Route::get('/admin/settings', PortalSettingsManager::class)
+        ->middleware(['permission:settings.manage', 'two_factor.enforce'])
+        ->name('admin.settings');
+
+    // Unified Reports & Exports Hub (§13, T-15.2)
+    Route::get('/admin/reports', ReportsHub::class)
+        ->middleware(['permission:reports.view', 'two_factor.enforce'])
+        ->name('admin.reports');
 });

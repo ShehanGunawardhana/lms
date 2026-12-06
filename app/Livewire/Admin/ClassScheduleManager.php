@@ -5,11 +5,15 @@ namespace App\Livewire\Admin;
 use App\Models\ClassSchedule;
 use App\Models\ClassSession;
 use App\Models\SchoolClass;
+use App\Models\User;
 use App\Notifications\SessionCancelledNotification;
 use App\Notifications\SessionRescheduledNotification;
+use App\Services\NotificationService;
 use App\Services\ScheduleGenerator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Notifications\Notification as BaseNotification;
+use Illuminate\Support\Collection;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -396,24 +400,19 @@ class ClassScheduleManager extends Component
         }
 
         $notification = new SessionCancelledNotification($session, $reason);
+        $formattedDate = $session->date->format('M d, Y');
 
-        if ($class->teacher) {
-            $class->teacher->notify($notification);
-        }
-
-        $students = $class->students()->wherePivot('status', 'active')->with(['user', 'guardians.user'])->get();
-
-        foreach ($students as $student) {
-            if ($student->user) {
-                $student->user->notify($notification);
-            }
-
-            foreach ($student->guardians as $guardian) {
-                if ($guardian->user) {
-                    $guardian->user->notify($notification);
-                }
-            }
-        }
+        $this->dispatchSessionNotificationToClass(
+            class: $class,
+            session: $session,
+            notification: $notification,
+            smsTitle: __('Class Session Cancelled'),
+            smsMessage: __(':class session on :date was cancelled. Reason: :reason', [
+                'class' => $class->title,
+                'date' => $formattedDate,
+                'reason' => $reason,
+            ]),
+        );
     }
 
     private function notifyRescheduled(ClassSession $oldSession, ClassSession $newSession, string $reason): void
@@ -425,21 +424,65 @@ class ClassScheduleManager extends Component
 
         $notification = new SessionRescheduledNotification($oldSession, $newSession, $reason);
 
+        $this->dispatchSessionNotificationToClass(
+            class: $class,
+            session: $newSession,
+            notification: $notification,
+            smsTitle: __('Class Session Rescheduled'),
+            smsMessage: __(':class session moved from :oldDate to :newDate. Reason: :reason', [
+                'class' => $class->title,
+                'oldDate' => $oldSession->date->format('M d, Y'),
+                'newDate' => $newSession->date->format('M d, Y'),
+                'reason' => $reason,
+            ]),
+        );
+    }
+
+    private function dispatchSessionNotificationToClass(
+        SchoolClass $class,
+        ClassSession $session,
+        BaseNotification $notification,
+        string $smsTitle,
+        string $smsMessage,
+    ): void {
+        /** @var Collection<int, User> $recipients */
+        $recipients = collect();
+
         if ($class->teacher) {
-            $class->teacher->notify($notification);
+            $recipients->push($class->teacher);
         }
 
         $students = $class->students()->wherePivot('status', 'active')->with(['user', 'guardians.user'])->get();
-
         foreach ($students as $student) {
             if ($student->user) {
-                $student->user->notify($notification);
+                $recipients->push($student->user);
             }
-
             foreach ($student->guardians as $guardian) {
                 if ($guardian->user) {
-                    $guardian->user->notify($notification);
+                    $recipients->push($guardian->user);
                 }
+            }
+        }
+
+        $notificationService = app(NotificationService::class);
+
+        foreach ($recipients->unique('id') as $recipient) {
+            $recipient->notify($notification);
+
+            if (! empty($recipient->phone)) {
+                $notificationService->send(
+                    user: $recipient,
+                    eventType: 'class_rescheduled',
+                    title: $smsTitle,
+                    message: $smsMessage,
+                    data: [
+                        'institution_id' => $session->institution_id,
+                        'class_id' => $class->id,
+                        'session_id' => $session->id,
+                    ],
+                    url: url('/dashboard'),
+                    overrideChannels: ['sms', 'whatsapp'],
+                );
             }
         }
     }

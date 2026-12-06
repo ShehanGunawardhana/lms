@@ -7,7 +7,28 @@
                 {{ __('Manage institutional fee concessions, scholarship cards, review reminders, and class-specific fee exemptions.') }}
             </p>
         </div>
-        <div>
+        <div class="flex flex-wrap items-center gap-2">
+            <button
+                type="button"
+                wire:click="exportCsv"
+                class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+            >
+                <span>{{ __('CSV') }}</span>
+            </button>
+            <button
+                type="button"
+                wire:click="exportXlsx"
+                class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+            >
+                <span>{{ __('XLSX') }}</span>
+            </button>
+            <button
+                type="button"
+                wire:click="exportPdf"
+                class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+            >
+                <span>{{ __('PDF') }}</span>
+            </button>
             <button 
                 type="button" 
                 wire:click="openGrantModal" 

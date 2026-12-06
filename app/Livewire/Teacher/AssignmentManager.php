@@ -12,6 +12,7 @@ use App\Models\SchoolClass;
 use App\Models\User;
 use App\Services\DeadlineExtensionService;
 use App\Services\FileService;
+use App\Services\NotificationService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -360,11 +361,15 @@ class AssignmentManager extends Component
             'pass_marks' => $this->passMarks ?: null,
         ];
 
+        $becamePublished = false;
+
         if ($this->editingAssignmentId) {
             /** @var Assignment $assignment */
             $assignment = Assignment::where('institution_id', $institutionId)->findOrFail($this->editingAssignmentId);
             $this->authorize('update', $assignment);
+            $wasPublished = $assignment->status === AssignmentStatus::Published;
             $assignment->update($data);
+            $becamePublished = ! $wasPublished && $this->status === AssignmentStatus::Published->value;
 
             audit('assignment.updated', "Updated assignment '{$assignment->title}'", $assignment);
             session()->flash('success', __('Assignment updated successfully.'));
@@ -372,6 +377,7 @@ class AssignmentManager extends Component
             $this->authorize('create', Assignment::class);
             $data['created_by'] = $user->id;
             $assignment = Assignment::create($data);
+            $becamePublished = $this->status === AssignmentStatus::Published->value;
 
             audit('assignment.created', "Created new assignment '{$assignment->title}'", $assignment);
             session()->flash('success', __('New assignment created successfully.'));
@@ -410,6 +416,10 @@ class AssignmentManager extends Component
             ->whereNotIn('id', $keptAttachmentIds)
             ->delete();
 
+        if ($becamePublished) {
+            $this->notifyAssignmentPublished($assignment);
+        }
+
         $this->showModal = false;
         $this->editingAssignmentId = null;
         $this->resetPage();
@@ -423,10 +433,42 @@ class AssignmentManager extends Component
 
         $this->authorize('publish', $assignment);
 
+        $wasPublished = $assignment->status === AssignmentStatus::Published;
         $assignment->update(['status' => AssignmentStatus::Published->value]);
+
+        if (! $wasPublished) {
+            $this->notifyAssignmentPublished($assignment);
+        }
 
         audit('assignment.published', "Published assignment '{$assignment->title}'", $assignment);
         session()->flash('success', __('Assignment ":title" has been published.', ['title' => $assignment->title]));
+    }
+
+    private function notifyAssignmentPublished(Assignment $assignment): void
+    {
+        $assignment->loadMissing('schoolClass');
+        $schoolClass = $assignment->schoolClass;
+        if ($schoolClass === null) {
+            return;
+        }
+
+        app(NotificationService::class)->notifyClassRecipients(
+            schoolClass: $schoolClass,
+            eventType: 'activity_material',
+            title: __('📝 New Assignment: :title', ['title' => $assignment->title]),
+            message: __('A new assignment ":title" was published for :class (Due: :due).', [
+                'title' => $assignment->title,
+                'class' => $schoolClass->title,
+                'due' => $assignment->deadline->format('M j, Y • g:i A'),
+            ]),
+            data: [
+                'assignment_id' => $assignment->id,
+                'class_id' => $schoolClass->id,
+            ],
+            url: route('assignments.show', ['assignment' => $assignment->id]),
+            includeStudents: true,
+            includeGuardians: true,
+        );
     }
 
     public function closeAssignment(int $id): void

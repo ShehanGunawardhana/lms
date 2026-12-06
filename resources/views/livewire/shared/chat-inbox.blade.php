@@ -19,13 +19,24 @@
         </div>
 
         @if ($chatEnabled)
-            <button
-                type="button"
-                wire:click="openNewChatModal"
-                class="inline-flex items-center justify-center rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-700 transition cursor-pointer"
-            >
-                + {{ __('New Conversation') }}
-            </button>
+            <div class="flex flex-wrap items-center gap-2.5">
+                @if ($isTeacherUser)
+                    <button
+                        type="button"
+                        wire:click="openAvailabilityModal"
+                        class="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                    >
+                        🕒 {{ __('Availability Hours') }}
+                    </button>
+                @endif
+                <button
+                    type="button"
+                    wire:click="openNewChatModal"
+                    class="inline-flex items-center justify-center rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-700 transition cursor-pointer"
+                >
+                    + {{ __('New Conversation') }}
+                </button>
+            </div>
         @endif
     </div>
 
@@ -162,6 +173,16 @@
                                     · {{ __('Regarding child') }}: {{ $activeThread->student->full_name }}
                                 @endif
                             </p>
+                            @if ($activeAvailability !== null && $activeAvailability['configured'])
+                                <div class="mt-1 flex flex-wrap items-center gap-2 text-[11px]">
+                                    <span class="text-slate-500">
+                                        🕒 {{ __('Teacher hours') }}: {{ $activeAvailability['label'] }}
+                                    </span>
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full font-semibold {{ $activeAvailability['is_available_now'] ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200' }}">
+                                        {{ $activeAvailability['is_available_now'] ? __('Available now') : __('Outside availability hours') }}
+                                    </span>
+                                </div>
+                            @endif
                         </div>
 
                         @if ($isTeacherHeader && $activeThread->isActive())
@@ -222,6 +243,29 @@
                                         @if ($isMine)
                                             <span>{{ $msg->isRead() ? __('✓✓ Read') : __('✓ Sent') }}</span>
                                         @endif
+                                        @if ($msg->isFlagged())
+                                            <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 font-sans font-semibold">
+                                                🚩 {{ __('Flagged') }}
+                                            </span>
+                                        @endif
+                                        @if (! $isMine && \Illuminate\Support\Facades\Gate::forUser($currentUser)->allows('report', $msg))
+                                            @php
+                                                $alreadyReportedByMe = $msg->reports->contains(
+                                                    fn ($r) => (int) $r->reported_by === (int) $currentUser->id && $r->status === \App\Enums\ChatReportStatus::Open
+                                                );
+                                            @endphp
+                                            @if ($alreadyReportedByMe)
+                                                <span class="font-sans text-rose-600 font-semibold">{{ __('Reported') }}</span>
+                                            @else
+                                                <button
+                                                    type="button"
+                                                    wire:click="openReportModal({{ $msg->id }})"
+                                                    class="font-sans text-slate-500 hover:text-rose-600 underline cursor-pointer"
+                                                >
+                                                    {{ __('Report') }}
+                                                </button>
+                                            @endif
+                                        @endif
                                     </div>
                                 </div>
                             </div>
@@ -233,7 +277,12 @@
                     </div>
 
                     {{-- Composer --}}
-                    <div class="p-4 border-t border-slate-200 bg-white">
+                    <div class="p-4 border-t border-slate-200 bg-white space-y-2.5">
+                        @if ($canSendActive && $activeAvailability !== null && $activeAvailability['configured'] && ! $activeAvailability['is_available_now'] && ! $isTeacherHeader)
+                            <div class="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-800">
+                                {{ __('Outside teacher availability hours (:hours). Replies may be delayed.', ['hours' => $activeAvailability['label'] ?? '']) }}
+                            </div>
+                        @endif
                         @if ($canSendActive)
                             <form wire:submit.prevent="sendMessage" class="space-y-3">
                                 @if ($attachment !== null)
@@ -283,6 +332,10 @@
                                 </div>
                                 @error('attachment') <span class="text-xs text-rose-600 block">{{ $message }}</span> @enderror
                             </form>
+                        @elseif ($isBlockedByHours && $activeAvailability !== null)
+                            <div class="text-center text-xs font-medium text-amber-700 py-2">
+                                {{ __('Messages can only be sent during the teacher\'s availability hours (:hours).', ['hours' => $activeAvailability['label'] ?? '']) }}
+                            </div>
                         @else
                             <div class="text-center text-xs font-medium text-amber-700 py-2">
                                 {{ __('New messages cannot be sent in this thread (closed or enrollment inactive).') }}
@@ -334,6 +387,154 @@
                         </div>
                     @endforelse
                 </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- Report Message Modal (§11, T-13.3) --}}
+    @if ($showReportModal)
+        <div class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 space-y-4 shadow-xl">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900">{{ __('Report Message') }}</h3>
+                        <p class="text-xs text-slate-500">{{ __('Flag inappropriate or unsafe content for administrator audit review.') }}</p>
+                    </div>
+                    <button type="button" wire:click="closeReportModal" class="text-slate-400 hover:text-slate-600 text-xl font-bold cursor-pointer">&times;</button>
+                </div>
+
+                @if ($reportingMessage !== null)
+                    <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 space-y-1">
+                        <div class="font-bold text-slate-900">{{ $reportingMessage->sender?->name ?? __('User') }}</div>
+                        <div class="line-clamp-3">{{ $reportingMessage->body ?: __('📎 File attachment') }}</div>
+                    </div>
+                @endif
+
+                @if ($errorMessage !== '')
+                    <div class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">
+                        {{ $errorMessage }}
+                    </div>
+                @endif
+
+                <form wire:submit.prevent="submitReport" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">{{ __('Reason for report') }}</label>
+                        <textarea
+                            wire:model="reportReason"
+                            rows="3"
+                            required
+                            placeholder="{{ __('Describe why this message violates safety or chat guidelines...') }}"
+                            class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-rose-500 focus:ring-rose-500"
+                        ></textarea>
+                    </div>
+
+                    <div class="flex justify-end gap-2">
+                        <button
+                            type="button"
+                            wire:click="closeReportModal"
+                            class="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                        >
+                            {{ __('Cancel') }}
+                        </button>
+                        <button
+                            type="submit"
+                            class="rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700 cursor-pointer"
+                        >
+                            {{ __('Submit Report') }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
+
+    {{-- Optional Teacher Availability Hours Modal (§11, T-13.3) --}}
+    @if ($showAvailabilityModal)
+        <div class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 space-y-4 shadow-xl">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900">{{ __('Chat Availability Hours') }}</h3>
+                        <p class="text-xs text-slate-500">{{ __('Let students and parents know when you are available to reply.') }}</p>
+                    </div>
+                    <button type="button" wire:click="closeAvailabilityModal" class="text-slate-400 hover:text-slate-600 text-xl font-bold cursor-pointer">&times;</button>
+                </div>
+
+                @if ($errorMessage !== '')
+                    <div class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">
+                        {{ $errorMessage }}
+                    </div>
+                @endif
+
+                <form wire:submit.prevent="saveAvailabilityHours" class="space-y-4">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">{{ __('Start time') }}</label>
+                            <input
+                                type="time"
+                                wire:model="availabilityStart"
+                                required
+                                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:ring-brand-500"
+                            />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">{{ __('End time') }}</label>
+                            <input
+                                type="time"
+                                wire:model="availabilityEnd"
+                                required
+                                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:ring-brand-500"
+                            />
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">{{ __('Available days') }}</label>
+                        <div class="flex flex-wrap gap-2">
+                            @foreach ([1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun'] as $dayNum => $dayLabel)
+                                <label class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 cursor-pointer">
+                                    <input type="checkbox" wire:model="availabilityDays" value="{{ $dayNum }}" class="rounded border-slate-300 text-brand-600 focus:ring-brand-500" />
+                                    <span>{{ __($dayLabel) }}</span>
+                                </label>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <label class="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 cursor-pointer">
+                        <input
+                            type="checkbox"
+                            wire:model="availabilityBlockOutside"
+                            class="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                        />
+                        <span>{{ __('Pause student and parent messages outside these availability hours (you can still reply anytime).') }}</span>
+                    </label>
+
+                    <div class="flex items-center justify-between gap-2 pt-2">
+                        <button
+                            type="button"
+                            wire:click="clearAvailabilityHours"
+                            class="text-xs font-semibold text-rose-600 hover:underline cursor-pointer"
+                        >
+                            {{ __('Clear hours') }}
+                        </button>
+
+                        <div class="flex gap-2">
+                            <button
+                                type="button"
+                                wire:click="closeAvailabilityModal"
+                                class="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                            >
+                                {{ __('Cancel') }}
+                            </button>
+                            <button
+                                type="submit"
+                                class="rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700 cursor-pointer"
+                            >
+                                {{ __('Save Hours') }}
+                            </button>
+                        </div>
+                    </div>
+                </form>
             </div>
         </div>
     @endif

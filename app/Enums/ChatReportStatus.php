@@ -18,4 +18,13 @@ enum ChatReportStatus: string
             self::Dismissed => __('Dismissed'),
         };
     }
+
+    public function badgeClass(): string
+    {
+        return match ($this) {
+            self::Open => 'bg-rose-100 text-rose-800 border-rose-200',
+            self::Reviewed => 'bg-emerald-100 text-emerald-800 border-emerald-200',
+            self::Dismissed => 'bg-slate-100 text-slate-700 border-slate-200',
+        };
+    }
 }

@@ -257,15 +257,48 @@
         @endhasanyrole
     @endif
 
+    <!-- Communication -->
+    <div class="pt-4 pb-1">
+        <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">{{ __('Communication') }}</p>
+    </div>
+
+    @php
+        $portalUnreadCount = auth()->user() ? auth()->user()->unreadNotifications()->count() : 0;
+    @endphp
+    <a href="{{ route('notifications.index') }}" class="group flex items-center justify-between px-3 py-2.5 text-sm font-medium rounded-xl transition-all duration-150 {{ request()->is('notifications*') ? 'bg-brand-600 text-white shadow-md shadow-brand-600/30' : 'text-slate-300 hover:text-white hover:bg-slate-800' }}">
+        <span class="flex items-center">
+            <svg class="mr-3 shrink-0 h-5 w-5 {{ request()->is('notifications*') ? 'text-white' : 'text-slate-400 group-hover:text-white' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+            </svg>
+            <span>{{ __('Notification Centre') }}</span>
+        </span>
+        @if ($portalUnreadCount > 0)
+            <span class="ml-2 inline-flex items-center justify-center rounded-full bg-rose-500 px-2 py-0.5 text-[11px] font-bold text-white">
+                {{ $portalUnreadCount > 99 ? '99+' : $portalUnreadCount }}
+            </span>
+        @endif
+    </a>
+
+    <a href="{{ route('announcements.index') }}" class="group flex items-center px-3 py-2.5 text-sm font-medium rounded-xl transition-all duration-150 {{ request()->is('announcements*') ? 'bg-brand-600 text-white shadow-md shadow-brand-600/30' : 'text-slate-300 hover:text-white hover:bg-slate-800' }}">
+        <svg class="mr-3 shrink-0 h-5 w-5 {{ request()->is('announcements*') ? 'text-white' : 'text-slate-400 group-hover:text-white' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"/>
+        </svg>
+        <span>{{ __('Announcements') }}</span>
+    </a>
+
+    @hasanyrole('super_admin|admin|teacher')
+        <a href="{{ route('admin.announcements') }}" class="group flex items-center px-3 py-2.5 text-sm font-medium rounded-xl transition-all duration-150 {{ request()->is('admin/announcements*') ? 'bg-brand-600 text-white shadow-md shadow-brand-600/30' : 'text-slate-300 hover:text-white hover:bg-slate-800' }}">
+            <svg class="mr-3 shrink-0 h-5 w-5 {{ request()->is('admin/announcements*') ? 'text-white' : 'text-slate-400 group-hover:text-white' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
+            </svg>
+            <span>{{ __('Manage Announcements') }}</span>
+        </a>
+    @endhasanyrole
+
     @hasanyrole('teacher|parent|student')
         @php
             $chatUnreadCount = auth()->user() ? app(\App\Services\ChatThreadService::class)->getUnreadCountForUser(auth()->user()) : 0;
         @endphp
-        <!-- Communication -->
-        <div class="pt-4 pb-1">
-            <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">{{ __('Communication') }}</p>
-        </div>
-
         <a href="{{ route('chat.index') }}" class="group flex items-center justify-between px-3 py-2.5 text-sm font-medium rounded-xl transition-all duration-150 {{ request()->is('chat*') ? 'bg-brand-600 text-white shadow-md shadow-brand-600/30' : 'text-slate-300 hover:text-white hover:bg-slate-800' }}">
             <span class="flex items-center">
                 <svg class="mr-3 shrink-0 h-5 w-5 {{ request()->is('chat*') ? 'text-white' : 'text-slate-400 group-hover:text-white' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -306,6 +339,33 @@
         </svg>
         <span>{{ __('Users & Students') }}</span>
     </a>
+
+    @can('reports.view')
+        <a href="{{ route('admin.reports') }}" class="group flex items-center px-3 py-2.5 text-sm font-medium rounded-xl transition-all duration-150 {{ request()->is('admin/reports*') ? 'bg-brand-600 text-white shadow-md shadow-brand-600/30' : 'text-slate-300 hover:text-white hover:bg-slate-800' }}">
+            <svg class="mr-3 shrink-0 h-5 w-5 {{ request()->is('admin/reports*') ? 'text-white' : 'text-slate-400 group-hover:text-white' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+            </svg>
+            <span>{{ __('Reports & Exports') }}</span>
+        </a>
+    @endcan
+
+    @can('chat.audit')
+        <a href="{{ route('admin.chat-audit') }}" class="group flex items-center px-3 py-2.5 text-sm font-medium rounded-xl transition-all duration-150 {{ request()->is('admin/chat-audit*') ? 'bg-brand-600 text-white shadow-md shadow-brand-600/30' : 'text-slate-300 hover:text-white hover:bg-slate-800' }}">
+            <svg class="mr-3 shrink-0 h-5 w-5 {{ request()->is('admin/chat-audit*') ? 'text-white' : 'text-slate-400 group-hover:text-white' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+            </svg>
+            <span>{{ __('Chat Audit & Reports') }}</span>
+        </a>
+    @endcan
+
+    @can('settings.manage')
+        <a href="{{ route('admin.notification-templates') }}" class="group flex items-center px-3 py-2.5 text-sm font-medium rounded-xl transition-all duration-150 {{ request()->is('admin/notification-templates*') ? 'bg-brand-600 text-white shadow-md shadow-brand-600/30' : 'text-slate-300 hover:text-white hover:bg-slate-800' }}">
+            <svg class="mr-3 shrink-0 h-5 w-5 {{ request()->is('admin/notification-templates*') ? 'text-white' : 'text-slate-400 group-hover:text-white' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+            </svg>
+            <span>{{ __('Notification Templates') }}</span>
+        </a>
+    @endcan
 
     <a href="{{ Route::has('admin.settings') ? route('admin.settings') : url('/admin/settings') }}" class="group flex items-center px-3 py-2.5 text-sm font-medium rounded-xl transition-all duration-150 {{ request()->is('admin/settings*') ? 'bg-brand-600 text-white shadow-md shadow-brand-600/30' : 'text-slate-300 hover:text-white hover:bg-slate-800' }}">
         <svg class="mr-3 shrink-0 h-5 w-5 {{ request()->is('admin/settings*') ? 'text-white' : 'text-slate-400 group-hover:text-white' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">

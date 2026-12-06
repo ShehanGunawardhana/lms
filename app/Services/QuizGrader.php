@@ -253,6 +253,7 @@ class QuizGrader
             return;
         }
 
+        $wasFullyGraded = (bool) $attempt->is_fully_graded;
         $totalScore = 0.0;
         $quizTotalMarks = (float) $attempt->quiz->total_marks;
         if ($quizTotalMarks <= 0) {
@@ -298,6 +299,46 @@ class QuizGrader
         }
 
         $attempt->save();
+
+        if ($grader !== null && ! $wasFullyGraded && $attempt->is_fully_graded) {
+            $attempt->loadMissing(['user', 'student.guardians.user', 'quiz']);
+            $quiz = $attempt->quiz;
+            $recipients = collect();
+
+            if ($attempt->user !== null) {
+                $recipients->push($attempt->user);
+            }
+            if ($attempt->student !== null) {
+                foreach ($attempt->student->guardians as $guardian) {
+                    if ($guardian->user !== null) {
+                        $recipients->push($guardian->user);
+                    }
+                }
+            }
+
+            $url = route('quizzes.show', ['quiz' => $attempt->quiz_id]);
+            foreach ($recipients->unique('id') as $recipient) {
+                $this->notificationService->send(
+                    user: $recipient,
+                    eventType: 'submission_reviewed',
+                    title: __('✅ Quiz Graded: :title', ['title' => $quiz->title]),
+                    message: __('Your attempt for ":title" has been fully marked (:score / :total, :pct%).', [
+                        'title' => $quiz->title,
+                        'score' => number_format((float) $attempt->score, 1),
+                        'total' => number_format((float) $attempt->total_marks, 1),
+                        'pct' => number_format((float) $attempt->percentage, 1),
+                    ]),
+                    data: [
+                        'institution_id' => $attempt->institution_id,
+                        'quiz_id' => $attempt->quiz_id,
+                        'attempt_id' => $attempt->id,
+                        'score' => (float) $attempt->score,
+                        'percentage' => (float) $attempt->percentage,
+                    ],
+                    url: $url,
+                );
+            }
+        }
     }
 
     /**

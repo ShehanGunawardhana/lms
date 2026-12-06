@@ -120,6 +120,14 @@ return [
         'channels' => explode(',', env('PORTAL_NOTIFICATIONS_CHANNELS', 'mail,database')),
     ],
 
+    'web_push' => [
+        'enabled' => (bool) env('PORTAL_WEB_PUSH_ENABLED', true),
+        'driver' => env('PORTAL_WEB_PUSH_DRIVER', 'log'),
+        'vapid_public_key' => env('VAPID_PUBLIC_KEY', ''),
+        'vapid_private_key' => env('VAPID_PRIVATE_KEY', ''),
+        'vapid_subject' => env('VAPID_SUBJECT', 'mailto:admin@portal.local'),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | ClamAV Antivirus Daemon

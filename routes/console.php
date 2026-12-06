@@ -14,6 +14,9 @@ Artisan::command('inspire', function () {
 Schedule::command('nursery:check-video-health')->dailyAt('02:00');
 Schedule::command('nursery:send-deadline-reminders --hours=24')->hourly();
 
+// Assignment Approaching Deadline Reminders (§8, §12, T-14.1)
+Schedule::command('assignments:send-deadline-reminders --hours=24')->hourly();
+
 // Free-Card Management Review Reminders & Expirations (§5.4, T-7.9)
 Schedule::command('free-cards:check-reviews --days=7')->dailyAt('07:00');
 
@@ -22,3 +25,9 @@ Schedule::command('attendance:send-absence-notifications')->dailyAt('19:30');
 
 // Monthly Fee Due Reminders (§7.5, T-9.5)
 Schedule::command('fees:send-reminders')->dailyAt('08:30');
+
+// Private Chat Retention Policy Enforcement (§11, §14, T-13.3)
+Schedule::command('chat:enforce-retention')->dailyAt('03:00');
+
+// Scheduled Institution/Class/Group Announcements (§12, T-14.2)
+Schedule::command('announcements:dispatch-scheduled')->everyFiveMinutes();
