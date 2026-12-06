@@ -155,6 +155,31 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | HTTP Security Headers & Content Security Policy (§14, T-16.2)
+    |--------------------------------------------------------------------------
+    */
+    'security' => [
+        'headers_enabled' => (bool) env('PORTAL_SECURITY_HEADERS_ENABLED', true),
+        'csp_enabled' => (bool) env('PORTAL_CSP_ENABLED', true),
+        'csp_report_only' => (bool) env('PORTAL_CSP_REPORT_ONLY', false),
+        'x_frame_options' => env('PORTAL_X_FRAME_OPTIONS', 'SAMEORIGIN'),
+        'referrer_policy' => env('PORTAL_REFERRER_POLICY', 'strict-origin-when-cross-origin'),
+        'permissions_policy' => env(
+            'PORTAL_PERMISSIONS_POLICY',
+            'camera=(self), microphone=(), geolocation=(), payment=(), usb=()'
+        ),
+        'hsts_enabled' => (bool) env('PORTAL_HSTS_ENABLED', true),
+        'hsts_max_age' => (int) env('PORTAL_HSTS_MAX_AGE', 31536000),
+        'csp' => [
+            'extra_script_src' => env('PORTAL_CSP_EXTRA_SCRIPT_SRC', ''),
+            'extra_style_src' => env('PORTAL_CSP_EXTRA_STYLE_SRC', ''),
+            'extra_connect_src' => env('PORTAL_CSP_EXTRA_CONNECT_SRC', ''),
+            'extra_frame_src' => env('PORTAL_CSP_EXTRA_FRAME_SRC', ''),
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Localization & Timezone
     |--------------------------------------------------------------------------
     */

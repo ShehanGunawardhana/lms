@@ -107,13 +107,38 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(ReprintRequest::class, ReprintRequestPolicy::class);
         Gate::policy(ScanLog::class, ScanLogPolicy::class);
 
-        // Rate limiting for the attendance QR scan endpoint (§14, T-8.3)
+        // Rate limiting for sensitive endpoints (§14, T-8.3, T-16.2)
         RateLimiter::for('attendance-scan', function (Request $request) {
             $maxPerMinute = (int) portal_setting('attendance.scan_rate_limit_per_min', 120);
             $user = $request->user();
             $key = ($user !== null ? (string) $user->id : 'guest').'|'.$request->ip();
 
             return Limit::perMinute(max(1, $maxPerMinute))->by($key);
+        });
+
+        RateLimiter::for('phone-verification', function (Request $request) {
+            $user = $request->user();
+            $key = ($user !== null ? (string) $user->id : 'guest').'|'.$request->ip();
+
+            return Limit::perMinute(5)->by($key);
+        });
+
+        RateLimiter::for('public-submissions', function (Request $request) {
+            return Limit::perMinute(30)->by((string) $request->ip());
+        });
+
+        RateLimiter::for('file-uploads', function (Request $request) {
+            $user = $request->user();
+            $key = ($user !== null ? (string) $user->id : 'guest').'|'.$request->ip();
+
+            return Limit::perMinute(60)->by($key);
+        });
+
+        RateLimiter::for('file-downloads', function (Request $request) {
+            $user = $request->user();
+            $key = ($user !== null ? (string) $user->id : 'guest').'|'.$request->ip();
+
+            return Limit::perMinute(120)->by($key);
         });
     }
 }

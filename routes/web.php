@@ -98,6 +98,7 @@ Route::get('/locale/{locale}', [LocaleController::class, 'switch'])
 
 // Teacher / User Invitation Acceptance
 Route::get('/invitation/{token}', AcceptInvitation::class)
+    ->middleware('throttle:public-submissions')
     ->name('invitation.accept');
 
 // Public Faculty Directory & Class Listings (§5.5, T-2.4)
@@ -106,11 +107,13 @@ Route::get('/lecturers/{id}', LecturerPortfolioPage::class)->name('public.lectur
 Route::get('/classes', ClassCatalog::class)->name('public.classes');
 
 // Public Student Admission Application Form (§5.3, T-7.1)
-Route::get('/apply/{classId?}', PublicApplicationForm::class)->name('public.apply');
+Route::get('/apply/{classId?}', PublicApplicationForm::class)
+    ->middleware('throttle:public-submissions')
+    ->name('public.apply');
 
 // Student Portal Self-Service Account Activation (§7.2, T-7.8)
 Route::get('/student/activate', StudentActivation::class)
-    ->middleware('guest')
+    ->middleware(['guest', 'throttle:public-submissions'])
     ->name('student.activate');
 
 // Authenticated Routes
@@ -129,8 +132,10 @@ Route::middleware(['auth'])->group(function () {
 
     // Phone verification via SMS OTP (§5.2)
     Route::post('/verification/phone/send', [PhoneVerificationController::class, 'sendOtp'])
+        ->middleware('throttle:phone-verification')
         ->name('verification.phone.send');
     Route::post('/verification/phone/verify', [PhoneVerificationController::class, 'verifyOtp'])
+        ->middleware('throttle:phone-verification')
         ->name('verification.phone.verify');
 
     // Two-Factor Authentication Management
@@ -526,16 +531,17 @@ Route::middleware(['auth'])->group(function () {
 
     // File Management
     Route::post('/files/upload/chunk', [ChunkUploadController::class, 'upload'])
+        ->middleware('throttle:file-uploads')
         ->name('files.chunk-upload');
 
     Route::get('/files/download/{uuid}', [FileDownloadController::class, 'download'])
         ->name('files.download')
-        ->middleware('signed');
+        ->middleware(['signed', 'throttle:file-downloads']);
 
     // Lecture Material Signed Download & HTTP Byte-Range Video/Media Streaming (§7.6, §10, T-10.4)
     Route::get('/materials/{material}/download', [MaterialFileController::class, 'download'])
         ->name('materials.download')
-        ->middleware(['signed', 'two_factor.enforce']);
+        ->middleware(['signed', 'two_factor.enforce', 'throttle:file-downloads']);
 
     Route::get('/materials/{material}/stream', [MaterialFileController::class, 'stream'])
         ->name('materials.stream')
