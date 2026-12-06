@@ -16,6 +16,7 @@ use App\Livewire\Admin\AcademicStructureManager;
 use App\Livewire\Admin\AnnouncementManager;
 use App\Livewire\Admin\AttendanceReportManager;
 use App\Livewire\Admin\AuditLogViewer;
+use App\Livewire\Admin\BulkCsvManager;
 use App\Livewire\Admin\ChatAuditViewer;
 use App\Livewire\Admin\ClassEnrollmentManager;
 use App\Livewire\Admin\ClassManager;
@@ -544,4 +545,9 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/admin/reports', ReportsHub::class)
         ->middleware(['permission:reports.view', 'two_factor.enforce'])
         ->name('admin.reports');
+
+    // Bulk CSV Import & Export Tool (§13, T-15.3)
+    Route::get('/admin/bulk-data', BulkCsvManager::class)
+        ->middleware(['role:super_admin|admin', 'two_factor.enforce'])
+        ->name('admin.bulk-csv');
 });
