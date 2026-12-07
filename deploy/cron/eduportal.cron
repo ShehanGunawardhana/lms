@@ -1,0 +1,15 @@
+# EduPortal Laravel Task Scheduler Cron Entry (§3, T-16.7)
+# Install via: crontab -u www-data -e
+# Runs every minute and executes scheduled commands defined in routes/console.php:
+# - 01:00 daily: backup:clean
+# - 01:30 daily: backup:run
+# - 02:00 daily: nursery:check-video-health
+# - 02:30 daily: backup:monitor
+# - 03:00 daily: chat:enforce-retention
+# - 07:00 daily: free-cards:check-reviews --days=7
+# - 08:30 daily: fees:send-reminders
+# - 19:30 daily: attendance:send-absence-notifications
+# - Hourly: nursery:send-deadline-reminders, assignments:send-deadline-reminders
+# - Every 5 minutes: announcements:dispatch-scheduled
+
+* * * * * cd /var/www/eduportal && php artisan schedule:run >> /var/log/eduportal-scheduler.log 2>&1
