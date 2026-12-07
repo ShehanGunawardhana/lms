@@ -16,7 +16,6 @@ use App\Models\Payment;
 use App\Models\PrintRecord;
 use App\Models\ReprintRequest;
 use App\Models\SchoolClass;
-use App\Models\Setting;
 use App\Models\Student;
 use App\Models\StudentToken;
 use App\Models\User;
@@ -38,23 +37,17 @@ class PrintService
      */
     public function getMaxPrintsPerMaterialPerMonth(?int $institutionId = null): int
     {
+        $default = config('portal.printing.max_per_material_per_month', 1);
+
         if ($institutionId !== null) {
-            $setting = Setting::query()
-                ->where('institution_id', $institutionId)
-                ->where('key', 'printing.max_per_material_per_month')
-                ->first();
-
-            if ($setting !== null) {
-                return max(1, (int) $setting->getTypedValue());
-            }
-
-            return max(1, (int) config('portal.printing.max_per_material_per_month', 1));
+            return max(1, (int) app(SettingsService::class)->getForInstitution(
+                $institutionId,
+                'printing.max_per_material_per_month',
+                $default
+            ));
         }
 
-        return max(1, (int) portal_setting(
-            'printing.max_per_material_per_month',
-            config('portal.printing.max_per_material_per_month', 1)
-        ));
+        return max(1, (int) portal_setting('printing.max_per_material_per_month', $default));
     }
 
     /**

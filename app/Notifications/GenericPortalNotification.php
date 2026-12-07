@@ -11,6 +11,10 @@ class GenericPortalNotification extends Notification implements ShouldQueue
 {
     use Queueable;
 
+    public int $tries = 3;
+
+    public int $timeout = 60;
+
     /**
      * @param  list<string>  $channels
      * @param  array<string, mixed>  $data
@@ -22,7 +26,20 @@ class GenericPortalNotification extends Notification implements ShouldQueue
         public array $data = [],
         public ?string $url = null,
         public array $channels = ['database', 'mail']
-    ) {}
+    ) {
+        $this->onQueue((string) config('portal.queues.notifications', 'default'));
+        $this->afterCommit();
+    }
+
+    /**
+     * Exponential retry backoff delays in seconds (§15, T-16.3).
+     *
+     * @return list<int>
+     */
+    public function backoff(): array
+    {
+        return [15, 60, 180];
+    }
 
     /**
      * Get the notification's delivery channels.

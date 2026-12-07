@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\SettingsService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,6 +17,17 @@ class Setting extends Model
         'value',
         'type',
     ];
+
+    protected static function booted(): void
+    {
+        static::saved(static function (Setting $setting): void {
+            SettingsService::flushCache((int) $setting->institution_id);
+        });
+
+        static::deleted(static function (Setting $setting): void {
+            SettingsService::flushCache((int) $setting->institution_id);
+        });
+    }
 
     public function institution(): BelongsTo
     {

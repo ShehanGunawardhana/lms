@@ -11,9 +11,21 @@ class ScanFileAsset implements ShouldQueue
 {
     use Queueable;
 
+    public int $tries = 3;
+
+    public int $maxExceptions = 2;
+
+    public int $timeout = 60;
+
+    /** @var list<int> */
+    public array $backoff = [10, 30, 90];
+
     public function __construct(
         public FileAsset $fileAsset
-    ) {}
+    ) {
+        $this->onQueue((string) config('portal.queues.scans', 'default'));
+        $this->afterCommit();
+    }
 
     /**
      * Execute the scan job.

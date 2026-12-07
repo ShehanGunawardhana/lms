@@ -10,11 +10,22 @@ use App\Models\NotificationTemplate;
 use App\Models\User;
 use App\Support\Scopes\InstitutionScope;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Cache;
 use InvalidArgumentException;
 
 class NotificationTemplateService
 {
     public const SUPPORTED_LOCALES = ['en', 'si', 'ta'];
+
+    public static function templateCacheKey(int $institutionId, string $eventType, string $locale): string
+    {
+        return "portal:notification_template:{$institutionId}:{$eventType}:{$locale}";
+    }
+
+    public static function flushTemplateCache(int $institutionId, string $eventType, string $locale): void
+    {
+        Cache::forget(self::templateCacheKey($institutionId, $eventType, $locale));
+    }
 
     /**
      * Return built-in default template metadata and placeholders for every §12 event.
@@ -154,31 +165,21 @@ class NotificationTemplateService
         array $data = [],
     ): array {
         $institutionId = $user->institution_id ?? current_institution_id();
-        $template = null;
+        $templateData = null;
 
         if ($institutionId !== null) {
             $preferredLocale = in_array($user->locale, self::SUPPORTED_LOCALES, true)
                 ? $user->locale
                 : (string) config('portal.locale.default', 'en');
 
-            $template = NotificationTemplate::withoutGlobalScope(InstitutionScope::class)
-                ->where('institution_id', (int) $institutionId)
-                ->where('event_type', $eventType)
-                ->where('locale', $preferredLocale)
-                ->where('is_active', true)
-                ->first();
+            $templateData = $this->resolveCachedActiveTemplate((int) $institutionId, $eventType, $preferredLocale);
 
-            if ($template === null && $preferredLocale !== 'en') {
-                $template = NotificationTemplate::withoutGlobalScope(InstitutionScope::class)
-                    ->where('institution_id', (int) $institutionId)
-                    ->where('event_type', $eventType)
-                    ->where('locale', 'en')
-                    ->where('is_active', true)
-                    ->first();
+            if ($templateData === null && $preferredLocale !== 'en') {
+                $templateData = $this->resolveCachedActiveTemplate((int) $institutionId, $eventType, 'en');
             }
         }
 
-        if ($template === null) {
+        if ($templateData === null) {
             return [
                 'title' => $defaultTitle,
                 'message' => $defaultMessage,
@@ -187,19 +188,24 @@ class NotificationTemplateService
             ];
         }
 
-        $institution = Institution::query()->find((int) $institutionId);
+        $institutionName = Cache::remember(
+            Institution::nameCacheKey((int) $institutionId),
+            3600,
+            static fn (): string => (string) (Institution::query()->where('id', (int) $institutionId)->value('name') ?? config('app.name', 'EduPortal'))
+        );
+
         $vars = $this->buildPlaceholderMap(
             userName: $user->name,
-            institutionName: $institution !== null ? $institution->name : (string) config('app.name', 'EduPortal'),
+            institutionName: $institutionName !== '' ? $institutionName : (string) config('app.name', 'EduPortal'),
             title: $defaultTitle,
             message: $defaultMessage,
             data: $data,
         );
 
-        $renderedTitle = trim($this->interpolate($template->subject_template, $vars));
-        $renderedMessage = trim($this->interpolate($template->body_template, $vars));
-        $renderedSms = trim($template->sms_template !== null && trim($template->sms_template) !== ''
-            ? $this->interpolate($template->sms_template, $vars)
+        $renderedTitle = trim($this->interpolate($templateData['subject_template'], $vars));
+        $renderedMessage = trim($this->interpolate($templateData['body_template'], $vars));
+        $renderedSms = trim($templateData['sms_template'] !== null && trim($templateData['sms_template']) !== ''
+            ? $this->interpolate($templateData['sms_template'], $vars)
             : "{$renderedTitle}: {$renderedMessage}");
 
         return [
@@ -207,6 +213,47 @@ class NotificationTemplateService
             'message' => $renderedMessage !== '' ? $renderedMessage : $defaultMessage,
             'sms' => $renderedSms !== '' ? $renderedSms : "{$defaultTitle}: {$defaultMessage}",
             'template_used' => true,
+        ];
+    }
+
+    /**
+     * @return array{subject_template: string, body_template: string, sms_template: ?string}|null
+     */
+    private function resolveCachedActiveTemplate(int $institutionId, string $eventType, string $locale): ?array
+    {
+        /** @var array{found: bool, subject_template?: string, body_template?: string, sms_template?: ?string} $cached */
+        $cached = Cache::remember(
+            self::templateCacheKey($institutionId, $eventType, $locale),
+            1800,
+            static function () use ($institutionId, $eventType, $locale): array {
+                $template = NotificationTemplate::withoutGlobalScope(InstitutionScope::class)
+                    ->where('institution_id', $institutionId)
+                    ->where('event_type', $eventType)
+                    ->where('locale', $locale)
+                    ->where('is_active', true)
+                    ->first(['subject_template', 'body_template', 'sms_template']);
+
+                if ($template === null) {
+                    return ['found' => false];
+                }
+
+                return [
+                    'found' => true,
+                    'subject_template' => $template->subject_template,
+                    'body_template' => $template->body_template,
+                    'sms_template' => $template->sms_template,
+                ];
+            }
+        );
+
+        if (! $cached['found']) {
+            return null;
+        }
+
+        return [
+            'subject_template' => (string) ($cached['subject_template'] ?? ''),
+            'body_template' => (string) ($cached['body_template'] ?? ''),
+            'sms_template' => $cached['sms_template'] ?? null,
         ];
     }
 

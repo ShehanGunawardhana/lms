@@ -13,18 +13,20 @@ use App\Models\ClassSession;
 use App\Models\Institution;
 use App\Models\ScanLog;
 use App\Models\SchoolClass;
-use App\Models\Setting;
 use App\Models\Student;
 use App\Models\StudentToken;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 
 class AttendanceService
 {
+    private static ?bool $paymentsTableExists = null;
+
     public function __construct(
         private readonly SettingsService $settings
     ) {}
@@ -61,10 +63,14 @@ class AttendanceService
         $localNow = $now->copy()->setTimezone($timezone);
         $hash = hash('sha256', trim($rawPayload));
 
-        // 1. Lookup token by SHA-256 hash within institution
+        // 1. Lookup token by SHA-256 hash within institution (eager-load active classes & free cards)
         $token = StudentToken::where('institution_id', $institutionId)
             ->where('token_hash', $hash)
-            ->with(['student.photo', 'student.activeFreeCards', 'student.classes'])
+            ->with([
+                'student.photo',
+                'student.activeFreeCards',
+                'student.classes' => static fn ($q) => $q->wherePivot('status', EnrollmentStatus::Active->value),
+            ])
             ->first();
 
         // Unknown token
@@ -126,14 +132,16 @@ class AttendanceService
         // Update token last scan timestamp
         $token->update(['last_scanned_at' => $now]);
 
-        // Load today's enrolled classes & sessions for student overview
+        // Load active enrolled class IDs from eager-loaded relation & fetch sessions once for [-1, +1] days
         /** @var array<int> $enrolledClassIds */
-        $enrolledClassIds = $student->classes()
-            ->wherePivot('status', EnrollmentStatus::Active->value)
-            ->pluck('school_classes.id')
-            ->all();
+        $enrolledClassIds = $student->classes->pluck('id')->all();
 
-        $todaySessions = $this->getEnrolledSessionsForDate($student, $institutionId, $localNow, $enrolledClassIds);
+        $aroundNowSessions = $this->getEnrolledSessionsAroundNow($institutionId, $localNow, $enrolledClassIds);
+        $todayDateString = $localNow->toDateString();
+        /** @var Collection<int, ClassSession> $todaySessions */
+        $todaySessions = $aroundNowSessions
+            ->filter(static fn (ClassSession $session): bool => $session->date->toDateString() === $todayDateString)
+            ->values();
 
         // Read attendance window & late configuration (§19)
         $windowBefore = (int) $this->setting($institutionId, 'attendance.window_before_min', 30);
@@ -229,8 +237,8 @@ class AttendanceService
                 );
             }
         } else {
-            // Auto-detect active session(s) in scan window across enrolled classes
-            $candidateSessions = $this->getEnrolledSessionsAroundNow($institutionId, $localNow, $enrolledClassIds);
+            // Auto-detect active session(s) in scan window across already-loaded enrolled sessions
+            $candidateSessions = $aroundNowSessions;
 
             /** @var Collection<int, ClassSession> $inWindowSessions */
             $inWindowSessions = $candidateSessions->filter(
@@ -570,7 +578,7 @@ class AttendanceService
         }
 
         // 3. Check approved payments table (Phase 9 integration)
-        if (Schema::hasTable('payments')) {
+        if (self::$paymentsTableExists ??= Schema::hasTable('payments')) {
             $monthStart = $sessionDate->copy()->startOfMonth()->toDateString();
 
             $hasApprovedPayment = DB::table('payments')
@@ -593,44 +601,18 @@ class AttendanceService
      * @param  array<int>  $enrolledClassIds
      * @return Collection<int, ClassSession>
      */
-    private function getEnrolledSessionsForDate(Student $student, int $institutionId, Carbon $localNow, array $enrolledClassIds): Collection
-    {
-        if (empty($enrolledClassIds)) {
-            return new Collection;
-        }
-
-        return ClassSession::where('institution_id', $institutionId)
-            ->whereIn('class_id', $enrolledClassIds)
-            ->whereDate('date', $localNow->toDateString())
-            ->where('status', '!=', 'cancelled')
-            ->with('schoolClass')
-            ->orderBy('starts_at')
-            ->get();
-    }
-
-    /**
-     * @param  array<int>  $enrolledClassIds
-     * @return Collection<int, ClassSession>
-     */
     private function getEnrolledSessionsAroundNow(int $institutionId, Carbon $localNow, array $enrolledClassIds): Collection
     {
         if (empty($enrolledClassIds)) {
             return new Collection;
         }
 
-        $dates = [
-            $localNow->copy()->subDay()->toDateString(),
-            $localNow->toDateString(),
-            $localNow->copy()->addDay()->toDateString(),
-        ];
+        $startDate = $localNow->copy()->subDay()->toDateString();
+        $endDate = $localNow->copy()->addDay()->toDateString();
 
         return ClassSession::where('institution_id', $institutionId)
             ->whereIn('class_id', $enrolledClassIds)
-            ->where(function ($query) use ($dates) {
-                foreach ($dates as $date) {
-                    $query->orWhereDate('date', $date);
-                }
-            })
+            ->whereBetween('date', [$startDate, $endDate])
             ->where('status', '!=', 'cancelled')
             ->with('schoolClass')
             ->orderBy('date')
@@ -661,9 +643,14 @@ class AttendanceService
 
     private function resolveTimezone(int $institutionId): string
     {
-        $institution = Institution::find($institutionId);
-        if ($institution !== null && ! empty($institution->timezone)) {
-            return (string) $institution->timezone;
+        $tz = Cache::remember(
+            Institution::timezoneCacheKey($institutionId),
+            3600,
+            static fn (): string => (string) (Institution::where('id', $institutionId)->value('timezone') ?? '')
+        );
+
+        if ($tz !== '') {
+            return $tz;
         }
 
         return (string) config('portal.timezone', config('app.timezone', 'UTC'));
@@ -671,15 +658,7 @@ class AttendanceService
 
     private function setting(int $institutionId, string $key, mixed $default): mixed
     {
-        $record = Setting::where('institution_id', $institutionId)
-            ->where('key', $key)
-            ->first();
-
-        if ($record !== null) {
-            return $record->getTypedValue();
-        }
-
-        return $this->settings->get($key, $default);
+        return $this->settings->getForInstitution($institutionId, $key, $default);
     }
 
     private function createScanLog(

@@ -17,6 +17,7 @@ use App\Services\AttendanceService;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -308,19 +309,19 @@ class AttendanceStation extends Component
             ->take(10)
             ->get();
 
-        // Today's quick station metrics
+        // Today's quick station metrics (single grouped aggregation query)
         $todayStartUtc = Carbon::now($timezone)->startOfDay()->setTimezone('UTC');
         $todayEndUtc = Carbon::now($timezone)->endOfDay()->setTimezone('UTC');
 
-        $presentTodayCount = AttendanceRecord::where('institution_id', $institutionId)
-            ->where('status', AttendanceStatus::Present->value)
+        $attendanceCounts = AttendanceRecord::where('institution_id', $institutionId)
+            ->whereIn('status', [AttendanceStatus::Present->value, AttendanceStatus::Late->value])
             ->whereBetween('scanned_at', [$todayStartUtc, $todayEndUtc])
-            ->count();
+            ->selectRaw('status, COUNT(*) as aggregate_count')
+            ->groupBy('status')
+            ->pluck('aggregate_count', 'status');
 
-        $lateTodayCount = AttendanceRecord::where('institution_id', $institutionId)
-            ->where('status', AttendanceStatus::Late->value)
-            ->whereBetween('scanned_at', [$todayStartUtc, $todayEndUtc])
-            ->count();
+        $presentTodayCount = (int) ($attendanceCounts[AttendanceStatus::Present->value] ?? 0);
+        $lateTodayCount = (int) ($attendanceCounts[AttendanceStatus::Late->value] ?? 0);
 
         $rejectedTodayCount = ScanLog::where('institution_id', $institutionId)
             ->whereIn('result', [
@@ -345,9 +346,14 @@ class AttendanceStation extends Component
 
     private function resolveTimezone(int $institutionId): string
     {
-        $institution = Institution::find($institutionId);
-        if ($institution !== null && ! empty($institution->timezone)) {
-            return (string) $institution->timezone;
+        $tz = Cache::remember(
+            Institution::timezoneCacheKey($institutionId),
+            3600,
+            static fn (): string => (string) (Institution::where('id', $institutionId)->value('timezone') ?? '')
+        );
+
+        if ($tz !== '') {
+            return $tz;
         }
 
         return (string) config('portal.timezone', config('app.timezone', 'UTC'));

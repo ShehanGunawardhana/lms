@@ -12,10 +12,20 @@ class EnforceChatRetentionJob implements ShouldQueue
 {
     use Queueable;
 
+    public int $tries = 2;
+
+    public int $timeout = 180;
+
+    /** @var list<int> */
+    public array $backoff = [60, 180];
+
     public function __construct(
         public ?int $institutionId = null,
         public ?int $retentionDaysOverride = null,
-    ) {}
+    ) {
+        $this->onQueue((string) config('portal.queues.maintenance', 'default'));
+        $this->afterCommit();
+    }
 
     /**
      * @return array{

@@ -19,6 +19,7 @@ use App\Support\Scopes\InstitutionScope;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use InvalidArgumentException;
 
 class FeeCalculationService
@@ -80,8 +81,13 @@ class FeeCalculationService
     public function resolveInstitutionTimezone(?int $institutionId = null): string
     {
         if ($institutionId !== null) {
-            $tz = Institution::where('id', $institutionId)->value('timezone');
-            if (is_string($tz) && $tz !== '') {
+            $tz = Cache::remember(
+                Institution::timezoneCacheKey($institutionId),
+                3600,
+                static fn (): string => (string) (Institution::where('id', $institutionId)->value('timezone') ?? '')
+            );
+
+            if ($tz !== '') {
                 return $tz;
             }
         }

@@ -18,9 +18,19 @@ class SendActivityDeadlineRemindersJob implements ShouldQueue
 {
     use Queueable;
 
+    public int $tries = 3;
+
+    public int $timeout = 180;
+
+    /** @var list<int> */
+    public array $backoff = [30, 120, 300];
+
     public function __construct(
         public int $hoursAhead = 24
-    ) {}
+    ) {
+        $this->onQueue((string) config('portal.queues.notifications', 'default'));
+        $this->afterCommit();
+    }
 
     /**
      * @return array{activities_scanned: int, reminders_sent: int}

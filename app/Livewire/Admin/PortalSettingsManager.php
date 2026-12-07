@@ -255,6 +255,7 @@ class PortalSettingsManager extends Component
                 ->where('institution_id', $institution->id)
                 ->where('key', 'chat.hours')
                 ->delete();
+            SettingsService::flushCache((int) $institution->id);
         } else {
             $settingsService->set('chat.hours', $cleanChatHours, 'string');
         }
@@ -310,6 +311,7 @@ class PortalSettingsManager extends Component
             ->where('institution_id', $institution->id)
             ->whereIn('key', $managedKeys)
             ->delete();
+        SettingsService::flushCache((int) $institution->id);
 
         $defaultTz = (string) config('portal.timezone', 'UTC');
         $defaultLocale = (string) config('portal.locale.default', 'en');

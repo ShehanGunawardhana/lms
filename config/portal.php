@@ -180,6 +180,17 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Queue Routing & Concurrency Tuning (§15, T-16.3)
+    |--------------------------------------------------------------------------
+    */
+    'queues' => [
+        'scans' => env('PORTAL_QUEUE_SCANS', 'default'),
+        'notifications' => env('PORTAL_QUEUE_NOTIFICATIONS', 'default'),
+        'maintenance' => env('PORTAL_QUEUE_MAINTENANCE', 'default'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Localization & Timezone
     |--------------------------------------------------------------------------
     */

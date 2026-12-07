@@ -4,36 +4,56 @@ namespace App\Services;
 
 use App\Models\Setting;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Cache;
 
 class SettingsService
 {
+    public const CACHE_TTL_SECONDS = 3600;
+
     public function __construct(
         protected InstitutionContext $context
     ) {}
 
+    public static function cacheKey(int $institutionId): string
+    {
+        return "portal:settings:institution:{$institutionId}";
+    }
+
+    public static function flushCache(int $institutionId): void
+    {
+        Cache::forget(self::cacheKey($institutionId));
+    }
+
     /**
-     * Retrieve a setting value for the current institution, falling back to config/portal.php.
+     * Retrieve a setting value for the active institution, falling back to config/portal.php.
      */
     public function get(string $key, mixed $default = null): mixed
     {
         $institutionId = $this->context->id();
 
         if ($institutionId !== null) {
-            $record = Setting::query()
-                ->where('institution_id', $institutionId)
-                ->where('key', $key)
-                ->first();
-
-            if ($record !== null) {
-                return $record->getTypedValue();
-            }
+            return $this->getForInstitution($institutionId, $key, $default);
         }
 
         return config("portal.{$key}", $default);
     }
 
     /**
-     * Save or update a setting for the current institution.
+     * Retrieve a cached setting value for a specific institution without repeated SQL queries (§15).
+     */
+    public function getForInstitution(int $institutionId, string $key, mixed $default = null): mixed
+    {
+        $map = $this->getInstitutionSettingsMap($institutionId);
+
+        if (array_key_exists($key, $map)) {
+            return $map[$key];
+        }
+
+        return config("portal.{$key}", $default);
+    }
+
+    /**
+     * Save or update a setting for the current institution and invalidate cache.
      */
     public function set(string $key, mixed $value, ?string $type = null): Setting
     {
@@ -58,7 +78,7 @@ class SettingsService
             $storedValue = $value ? '1' : '0';
         }
 
-        return Setting::updateOrCreate(
+        $setting = Setting::updateOrCreate(
             [
                 'institution_id' => $institutionId,
                 'key' => $key,
@@ -68,6 +88,10 @@ class SettingsService
                 'type' => $type,
             ]
         );
+
+        self::flushCache($institutionId);
+
+        return $setting;
     }
 
     /**
@@ -92,14 +116,36 @@ class SettingsService
             return $defaults;
         }
 
-        $records = Setting::query()
-            ->where('institution_id', $institutionId)
-            ->get();
-
-        foreach ($records as $record) {
-            Arr::set($defaults, $record->key, $record->getTypedValue());
+        foreach ($this->getInstitutionSettingsMap($institutionId) as $key => $value) {
+            Arr::set($defaults, $key, $value);
         }
 
         return $defaults;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function getInstitutionSettingsMap(int $institutionId): array
+    {
+        /** @var array<string, mixed> $map */
+        $map = Cache::remember(
+            self::cacheKey($institutionId),
+            self::CACHE_TTL_SECONDS,
+            static function () use ($institutionId): array {
+                $records = Setting::query()
+                    ->where('institution_id', $institutionId)
+                    ->get(['key', 'value', 'type']);
+
+                $result = [];
+                foreach ($records as $record) {
+                    $result[$record->key] = $record->getTypedValue();
+                }
+
+                return $result;
+            }
+        );
+
+        return $map;
     }
 }

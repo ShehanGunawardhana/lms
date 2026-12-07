@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Services\NotificationTemplateService;
 use App\Support\Traits\BelongsToInstitution;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -40,6 +41,25 @@ class NotificationTemplate extends Model
         'is_active',
         'updated_by',
     ];
+
+    protected static function booted(): void
+    {
+        static::saved(static function (NotificationTemplate $template): void {
+            NotificationTemplateService::flushTemplateCache(
+                (int) $template->institution_id,
+                (string) $template->event_type,
+                (string) $template->locale,
+            );
+        });
+
+        static::deleted(static function (NotificationTemplate $template): void {
+            NotificationTemplateService::flushTemplateCache(
+                (int) $template->institution_id,
+                (string) $template->event_type,
+                (string) $template->locale,
+            );
+        });
+    }
 
     /**
      * @return array<string, string>

@@ -338,15 +338,19 @@ class PrintingStation extends Component
             }
         }
 
-        $todayRecordsQuery = PrintRecord::withoutGlobalScope(InstitutionScope::class)
+        $todayAggregate = PrintRecord::withoutGlobalScope(InstitutionScope::class)
             ->where('institution_id', $institutionId)
-            ->whereBetween('printed_at', [$todayStart, $todayEnd]);
+            ->whereBetween('printed_at', [$todayStart, $todayEnd])
+            ->selectRaw('COUNT(*) as prints_count, COALESCE(SUM(copies), 0) as copies_count, COUNT(DISTINCT student_id) as students_count')
+            ->first();
 
-        $todayPrintsCount = (clone $todayRecordsQuery)->count();
-        $todayCopiesCount = (int) (clone $todayRecordsQuery)->sum('copies');
-        $todayStudentsCount = (clone $todayRecordsQuery)->distinct('student_id')->count('student_id');
+        $todayPrintsCount = (int) ($todayAggregate?->getAttribute('prints_count') ?? 0);
+        $todayCopiesCount = (int) ($todayAggregate?->getAttribute('copies_count') ?? 0);
+        $todayStudentsCount = (int) ($todayAggregate?->getAttribute('students_count') ?? 0);
 
-        $recentPrints = (clone $todayRecordsQuery)
+        $recentPrints = PrintRecord::withoutGlobalScope(InstitutionScope::class)
+            ->where('institution_id', $institutionId)
+            ->whereBetween('printed_at', [$todayStart, $todayEnd])
             ->with(['student', 'material', 'schoolClass', 'printedBy'])
             ->orderByDesc('printed_at')
             ->limit(12)
