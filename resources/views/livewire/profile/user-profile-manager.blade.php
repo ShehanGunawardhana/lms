@@ -40,15 +40,21 @@
                 <span>🌐 {{ strtoupper($locale) }}</span>
             </div>
         </div>
-        <div class="shrink-0">
+        <div class="shrink-0 flex flex-wrap items-center gap-2">
+            @if ($user?->hasAnyRole([\App\Enums\RoleName::Parent->value, \App\Enums\RoleName::Student->value]))
+                <a href="{{ route('privacy.export.self') }}" class="px-3 py-2 min-h-[40px] rounded-xl bg-indigo-50 text-indigo-800 border border-indigo-200 hover:bg-indigo-100 text-xs font-bold inline-flex items-center gap-1.5 transition-colors">
+                    <svg class="w-4 h-4 text-indigo-700" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.5V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+                    {{ __('Export My Data (§14)') }}
+                </a>
+            @endif
             @if ($user?->two_factor_confirmed_at)
                 <span class="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold flex items-center gap-1.5">
-                    <svg class="w-4 h-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+                    <svg class="w-4 h-4 text-emerald-600" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
                     {{ __('2FA Secured') }}
                 </span>
             @else
                 <a href="{{ route('two-factor.setup') }}" class="px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 text-xs font-bold flex items-center gap-1.5 transition-colors">
-                    <svg class="w-4 h-4 text-amber-600" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z"/></svg>
+                    <svg class="w-4 h-4 text-amber-600" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z"/></svg>
                     {{ __('Enable 2FA') }}
                 </a>
             @endif

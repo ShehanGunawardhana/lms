@@ -11,14 +11,14 @@
             <span class="text-slate-900 dark:text-white font-bold">{{ $student->full_name }}</span>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
             @if ($canPrintCard)
                 <a
                     href="{{ route('students.id-card', $student) }}"
                     target="_blank"
                     class="px-3 py-1.5 rounded-xl text-xs font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 dark:text-brand-300 dark:bg-brand-950/80 border border-brand-200 dark:border-brand-800 transition-colors inline-flex items-center gap-1.5"
                 >
-                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                    <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
                     </svg>
                     <span>{{ __('ID Card PDF') }}</span>
@@ -28,10 +28,19 @@
                     target="_blank"
                     class="px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 dark:text-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors inline-flex items-center gap-1.5"
                 >
-                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                    <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24-1.076-.641-2.115-1.18-3.088a9.96 9.96 0 0 1 12.92 0 10.02 10.02 0 0 1-1.18 3.088m-6.42 2.671H9a3 3 0 0 1-3-3v-1.5m6.42 4.5h2.16m-2.16 0V18m0 0a3 3 0 0 0 3-3v-1.5m-6 4.5a3 3 0 0 1-3-3m9 3a3 3 0 0 0 3-3m-6-13.5v2.25m-3.75 3.75-1.591-1.591m12.682 0-1.591 1.591" />
                     </svg>
                     <span>{{ __('Print Badge (A4)') }}</span>
+                </a>
+            @endif
+
+            @if (auth()->user()?->hasAnyRole(['super_admin', 'admin', 'parent', 'student']))
+                <a
+                    href="{{ route('privacy.export.student', $student) }}"
+                    class="px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 transition-colors inline-flex items-center gap-1.5"
+                >
+                    <span>{{ __('Export Data ZIP (§14)') }}</span>
                 </a>
             @endif
 

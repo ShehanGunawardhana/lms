@@ -3,6 +3,7 @@
 use App\Enums\RoleName;
 use App\Http\Controllers\AttendanceScanController;
 use App\Http\Controllers\ChunkUploadController;
+use App\Http\Controllers\DataPrivacyController;
 use App\Http\Controllers\FileDownloadController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\MaterialFileController;
@@ -23,6 +24,7 @@ use App\Livewire\Admin\ClassEnrollmentManager;
 use App\Livewire\Admin\ClassManager;
 use App\Livewire\Admin\ClassScheduleManager;
 use App\Livewire\Admin\DailyPrintReport;
+use App\Livewire\Admin\DataPrivacyManager;
 use App\Livewire\Admin\FreeCardManager;
 use App\Livewire\Admin\ManualAttendanceManager;
 use App\Livewire\Admin\NotificationTemplateManager;
@@ -576,6 +578,19 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/admin/bulk-data', BulkCsvManager::class)
         ->middleware(['role:super_admin|admin', 'two_factor.enforce'])
         ->name('admin.bulk-csv');
+
+    // Student & Guardian Data Privacy Exports & Erasure (§14, T-16.5)
+    Route::get('/privacy/export/self', [DataPrivacyController::class, 'exportSelf'])
+        ->middleware(['two_factor.enforce', 'throttle:file-downloads'])
+        ->name('privacy.export.self');
+
+    Route::get('/privacy/export/student/{student}', [DataPrivacyController::class, 'exportStudent'])
+        ->middleware(['two_factor.enforce', 'throttle:file-downloads'])
+        ->name('privacy.export.student');
+
+    Route::get('/admin/privacy', DataPrivacyManager::class)
+        ->middleware(['role:super_admin|admin', 'two_factor.enforce'])
+        ->name('admin.privacy');
 
     // System Backup Schedule & Status Console (§15, T-15.6)
     Route::get('/admin/backups', BackupStatusManager::class)
