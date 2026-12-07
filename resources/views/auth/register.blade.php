@@ -66,7 +66,7 @@
                 id="relationship" 
                 name="relationship" 
                 required
-                class="block w-full px-3.5 py-2.5 rounded-xl text-sm border @error('relationship') border-rose-300 focus:border-rose-500 @else border-slate-300 focus:border-brand-600 @enderror focus:ring-brand-600 shadow-xs transition-colors bg-white">
+                class="block w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-sm border @error('relationship') border-rose-300 focus:border-rose-500 @else border-slate-300 focus:border-brand-600 @enderror focus:ring-brand-600 shadow-xs transition-colors bg-white">
                 <option value="mother" @selected(old('relationship') === 'mother')>{{ __('Mother') }}</option>
                 <option value="father" @selected(old('relationship') === 'father')>{{ __('Father') }}</option>
                 <option value="legal_guardian" @selected(old('relationship', 'legal_guardian') === 'legal_guardian')>{{ __('Legal Guardian') }}</option>
@@ -317,7 +317,7 @@
                     required 
                     autocomplete="new-password"
                     placeholder="••••••••"
-                    class="block w-full px-3.5 py-2.5 rounded-xl text-sm border border-slate-300 focus:border-brand-600 focus:ring-brand-600 shadow-xs transition-colors"
+                    class="block w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-sm border border-slate-300 focus:border-brand-600 focus:ring-brand-600 shadow-xs transition-colors"
                 />
             </div>
         </div>
@@ -339,8 +339,8 @@
     <!-- Submit Button -->
     <button 
         type="submit" 
-        class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-brand-600 to-brand-700 hover:from-brand-500 hover:to-brand-600 active:scale-[0.98] shadow-md shadow-brand-500/20 transition-all cursor-pointer btn-interactive">
-        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+        class="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-brand-600 to-brand-700 hover:from-brand-500 hover:to-brand-600 active:scale-[0.98] shadow-md shadow-brand-500/20 transition-all cursor-pointer btn-interactive">
+        <svg class="w-4 h-4" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" d="M19 7.5v3m0 0v3m0-3h3m-3 0h-3m-2.25-4.125a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0ZM4 19.235v-.11a6.375 6.375 0 0 1 12.75 0v.109A12.318 12.318 0 0 1 10.374 21c-2.331 0-4.512-.645-6.374-1.765Z" />
         </svg>
         {{ __('Register Parent Account & Submit for Review') }}

@@ -23,7 +23,7 @@
                         <button
                             type="button"
                             wire:click="selectChild({{ $child->id }})"
-                            class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all {{ $selectedChild?->id === $child->id ? 'bg-brand-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}"
+                            class="inline-flex items-center gap-2 px-4 py-2 min-h-[44px] rounded-xl text-xs font-bold transition-all shrink-0 {{ $selectedChild?->id === $child->id ? 'bg-brand-600 text-white shadow-xs' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900' }}"
                         >
                             <span class="w-6 h-6 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-[10px] font-black uppercase">
                                 {{ substr($child->first_name, 0, 1) }}
@@ -120,7 +120,7 @@
                     <button
                         type="button"
                         wire:click="setStatusFilter('{{ $key }}')"
-                        class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap {{ $statusFilter === $key ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}"
+                        class="px-4 py-2 min-h-[44px] rounded-xl text-xs font-bold transition-all whitespace-nowrap {{ $statusFilter === $key ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900' }}"
                     >
                         {{ $label }}
                     </button>
@@ -129,13 +129,15 @@
 
             {{-- Search Bar --}}
             <div class="w-full md:w-72 relative">
+                <label for="nursery-activity-search" class="sr-only">{{ __('Search nursery activities') }}</label>
                 <input
+                    id="nursery-activity-search"
                     type="text"
                     wire:model.live.debounce.300ms="search"
                     placeholder="{{ __('Search activities...') }}"
-                    class="w-full pl-9 pr-4 py-2 rounded-xl text-xs border border-slate-200 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-colors"
+                    class="w-full min-h-[44px] pl-9 pr-4 py-2 rounded-xl text-xs border border-slate-200 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-colors"
                 />
-                <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg class="w-4 h-4 text-slate-500 absolute left-3 top-3.5 pointer-events-none" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
             </div>

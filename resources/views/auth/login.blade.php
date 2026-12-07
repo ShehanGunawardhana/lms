@@ -45,10 +45,12 @@
             required 
             autocomplete="current-password"
             placeholder="••••••••"
-            class="block w-full px-3.5 py-2.5 rounded-xl text-sm border @error('password') border-rose-300 focus:border-rose-500 focus:ring-rose-500 @else border-slate-300 focus:border-brand-600 focus:ring-brand-600 @enderror shadow-xs transition-colors"
+            aria-invalid="{{ $errors->has('password') ? 'true' : 'false' }}"
+            @error('password') aria-describedby="login-password-error" @enderror
+            class="block w-full px-3.5 py-2.5 min-h-[44px] rounded-xl text-sm border @error('password') border-rose-300 focus:border-rose-500 focus:ring-rose-500 @else border-slate-300 focus:border-brand-600 focus:ring-brand-600 @enderror shadow-xs transition-colors"
         />
         @error('password')
-            <p class="mt-1 text-xs text-rose-600 font-medium">{{ $message }}</p>
+            <p id="login-password-error" class="mt-1 text-xs text-rose-700 font-medium">{{ $message }}</p>
         @enderror
     </div>
 
@@ -68,8 +70,8 @@
     <!-- Submit Button -->
     <button 
         type="submit" 
-        class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-brand-600 to-brand-700 hover:from-brand-500 hover:to-brand-600 active:scale-[0.98] shadow-md shadow-brand-500/20 transition-all cursor-pointer btn-interactive">
-        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+        class="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-brand-600 to-brand-700 hover:from-brand-500 hover:to-brand-600 active:scale-[0.98] shadow-md shadow-brand-500/20 transition-all cursor-pointer btn-interactive">
+        <svg class="w-4 h-4" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" />
         </svg>
         {{ __('Sign In') }}

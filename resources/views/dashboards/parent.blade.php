@@ -23,32 +23,32 @@
         <!-- Daily Student Status Cards -->
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <x-card class="border-l-4 border-l-emerald-500">
-                <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{{ __('Attendance Today') }}</p>
+                <p class="text-[11px] font-bold text-slate-600 uppercase tracking-wider">{{ __('Attendance Today') }}</p>
                 <div class="flex items-center gap-1.5 mt-1">
-                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
                     <span class="text-lg font-black text-emerald-800">{{ $analytics['attendance_label'] }}</span>
                 </div>
-                <p class="text-[10px] text-slate-400 mt-0.5">{{ __(':count linked student(s)', ['count' => $analytics['children_count']]) }}</p>
+                <p class="text-[10px] text-slate-600 mt-0.5">{{ __(':count linked student(s)', ['count' => $analytics['children_count']]) }}</p>
             </x-card>
 
             <x-card class="border-l-4 border-l-brand-600">
-                <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{{ __('Active Group') }}</p>
+                <p class="text-[11px] font-bold text-slate-600 uppercase tracking-wider">{{ __('Active Group') }}</p>
                 <p class="text-lg font-black text-slate-900 mt-1">{{ $analytics['active_group'] }}</p>
-                <p class="text-[10px] text-slate-400 mt-0.5">{{ __('Primary class enrollment') }}</p>
+                <p class="text-[10px] text-slate-600 mt-0.5">{{ __('Primary class enrollment') }}</p>
             </x-card>
 
             <a href="{{ route('parent.activities') }}" class="block group">
                 <x-card class="border-l-4 border-l-amber-500 hover:border-amber-600 transition-colors">
-                    <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{{ __('Activities Due') }}</p>
-                    <p class="text-2xl font-black text-amber-600 mt-1">{{ $analytics['activities_due'] }}</p>
-                    <p class="text-[10px] text-slate-400 mt-0.5 group-hover:text-brand-600 transition-colors">{{ __('View pending learning tasks') }} &rarr;</p>
+                    <p class="text-[11px] font-bold text-slate-600 uppercase tracking-wider">{{ __('Activities Due') }}</p>
+                    <p class="text-2xl font-black text-amber-700 mt-1">{{ $analytics['activities_due'] }}</p>
+                    <p class="text-[10px] text-slate-600 mt-0.5 group-hover:text-brand-600 transition-colors">{{ __('View pending learning tasks') }} &rarr;</p>
                 </x-card>
             </a>
 
             <x-card class="border-l-4 border-l-purple-500">
-                <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{{ __('Monthly Fee') }}</p>
+                <p class="text-[11px] font-bold text-slate-600 uppercase tracking-wider">{{ __('Monthly Fee') }}</p>
                 <p class="text-lg font-black text-emerald-700 mt-1">{{ $analytics['fee_status'] }}</p>
-                <p class="text-[10px] text-slate-400 mt-0.5">{{ __('Current billing cycle') }}</p>
+                <p class="text-[10px] text-slate-600 mt-0.5">{{ __('Current billing cycle') }}</p>
             </x-card>
         </div>
 
@@ -78,14 +78,14 @@
             <div class="lg:col-span-2 space-y-4">
                 <x-card>
                     <x-slot name="header">
-                        <div class="flex items-center justify-between">
-                            <h3 class="text-base font-bold text-slate-900">{{ __('Weekly Nursery Learning Feed') }}</h3>
-                            <div class="flex items-center gap-3">
-                                <a href="{{ route('parent.progress') }}" class="text-xs font-bold text-amber-600 hover:text-amber-700 transition-colors inline-flex items-center gap-1">
-                                    <span>🏆</span>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h2 class="text-base font-bold text-slate-900">{{ __('Weekly Nursery Learning Feed') }}</h2>
+                            <div class="flex flex-wrap items-center gap-3">
+                                <a href="{{ route('parent.progress') }}" class="text-xs font-bold text-amber-700 hover:text-amber-800 transition-colors inline-flex items-center gap-1 min-h-[36px]">
+                                    <span aria-hidden="true">🏆</span>
                                     <span>{{ __('Progress & Awards') }}</span>
                                 </a>
-                                <a href="{{ route('parent.activities') }}" class="text-xs font-bold text-brand-600 hover:text-brand-700 transition-colors">
+                                <a href="{{ route('parent.activities') }}" class="text-xs font-bold text-brand-700 hover:text-brand-800 transition-colors inline-flex items-center min-h-[36px]">
                                     {{ __('Explore Activities') }} &rarr;
                                 </a>
                             </div>

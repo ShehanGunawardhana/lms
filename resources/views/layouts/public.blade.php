@@ -20,7 +20,10 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
 </head>
-<body class="min-h-full bg-slate-50 text-slate-800 antialiased flex flex-col font-sans selection:bg-brand-500 selection:text-white" x-data="{ mobileMenuOpen: false }">
+<body class="min-h-full bg-slate-50 text-slate-800 antialiased flex flex-col font-sans overflow-x-hidden selection:bg-brand-500 selection:text-white" x-data="{ mobileMenuOpen: false }" @keydown.escape.window="mobileMenuOpen = false">
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-brand-700 focus:text-white focus:text-sm focus:font-bold focus:shadow-lg">
+        {{ __('Skip to main content') }}
+    </a>
     <!-- Navigation Bar -->
     <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -85,11 +88,11 @@
 
                 <!-- Mobile Menu Button -->
                 <div class="flex items-center md:hidden">
-                    <button type="button" @click="mobileMenuOpen = !mobileMenuOpen" class="p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500" aria-label="Toggle menu">
-                        <svg x-show="!mobileMenuOpen" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <button type="button" @click="mobileMenuOpen = !mobileMenuOpen" :aria-expanded="mobileMenuOpen" aria-controls="public-mobile-menu" class="p-2.5 rounded-lg text-slate-700 hover:text-slate-900 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500 min-h-[44px] min-w-[44px] inline-flex items-center justify-center" aria-label="{{ __('Toggle navigation menu') }}">
+                        <svg x-show="!mobileMenuOpen" aria-hidden="true" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
                         </svg>
-                        <svg x-show="mobileMenuOpen" x-cloak class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg x-show="mobileMenuOpen" x-cloak aria-hidden="true" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
                         </svg>
                     </button>
@@ -98,35 +101,38 @@
         </div>
 
         <!-- Mobile Dropdown Menu -->
-        <div x-show="mobileMenuOpen" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 -translate-y-2" x-transition:enter-end="opacity-100 translate-y-0" x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100 translate-y-0" x-transition:leave-end="opacity-0 -translate-y-2" x-cloak class="md:hidden border-b border-slate-200 bg-white px-4 pt-2 pb-6 space-y-3">
-            <a href="{{ url('/') }}" class="block px-3 py-2.5 rounded-lg text-base font-medium text-slate-800 hover:bg-slate-50 hover:text-brand-600">
+        <nav id="public-mobile-menu" aria-label="{{ __('Mobile Menu') }}" x-show="mobileMenuOpen" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 -translate-y-2" x-transition:enter-end="opacity-100 translate-y-0" x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100 translate-y-0" x-transition:leave-end="opacity-0 -translate-y-2" x-cloak class="md:hidden border-b border-slate-200 bg-white px-4 pt-2 pb-6 space-y-2">
+            <a href="{{ url('/') }}" class="flex items-center px-3 py-3 rounded-lg text-base font-medium text-slate-800 hover:bg-slate-50 hover:text-brand-600 min-h-[44px]">
                 {{ __('Home') }}
             </a>
-            <a href="{{ Route::has('public.lecturers') ? route('public.lecturers') : url('/#lecturers') }}" class="block px-3 py-2.5 rounded-lg text-base font-medium text-slate-800 hover:bg-slate-50 hover:text-brand-600">
+            <a href="{{ Route::has('public.lecturers') ? route('public.lecturers') : url('/#lecturers') }}" class="flex items-center px-3 py-3 rounded-lg text-base font-medium text-slate-800 hover:bg-slate-50 hover:text-brand-600 min-h-[44px]">
                 {{ __('Lecturers & Teachers') }}
             </a>
-            <a href="{{ Route::has('public.classes') ? route('public.classes') : url('/#classes') }}" class="block px-3 py-2.5 rounded-lg text-base font-medium text-slate-800 hover:bg-slate-50 hover:text-brand-600">
+            <a href="{{ Route::has('public.classes') ? route('public.classes') : url('/#classes') }}" class="flex items-center px-3 py-3 rounded-lg text-base font-medium text-slate-800 hover:bg-slate-50 hover:text-brand-600 min-h-[44px]">
                 {{ __('Classes & Programs') }}
+            </a>
+            <a href="{{ route('public.apply') }}" class="flex items-center px-3 py-3 rounded-lg text-base font-semibold text-brand-700 hover:bg-brand-50 min-h-[44px]">
+                {{ __('Apply Online') }}
             </a>
             <div class="pt-3 border-t border-slate-100 flex flex-col space-y-2">
                 @auth
-                    <a href="{{ url('/dashboard') }}" class="w-full text-center py-2.5 rounded-lg text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700">
+                    <a href="{{ url('/dashboard') }}" class="w-full text-center py-3 rounded-lg text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 min-h-[44px] flex items-center justify-center">
                         {{ __('Go to Dashboard') }}
                     </a>
                 @else
-                    <a href="{{ Route::has('login') ? route('login') : url('/login') }}" class="w-full text-center py-2.5 rounded-lg text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200">
+                    <a href="{{ Route::has('login') ? route('login') : url('/login') }}" class="w-full text-center py-3 rounded-lg text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 min-h-[44px] flex items-center justify-center">
                         {{ __('Sign In') }}
                     </a>
-                    <a href="{{ Route::has('register.parent') ? route('register.parent') : (Route::has('register') ? route('register') : url('/register')) }}" class="w-full text-center py-2.5 rounded-lg text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700">
+                    <a href="{{ Route::has('register.parent') ? route('register.parent') : (Route::has('register') ? route('register') : url('/register')) }}" class="w-full text-center py-3 rounded-lg text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 min-h-[44px] flex items-center justify-center">
                         {{ __('Parent Register') }}
                     </a>
                 @endauth
             </div>
-        </div>
+        </nav>
     </header>
 
     <!-- Main Content -->
-    <main class="flex-grow">
+    <main id="main-content" tabindex="-1" class="flex-grow focus:outline-none">
         {{ $slot ?? '' }}
         @yield('content')
     </main>

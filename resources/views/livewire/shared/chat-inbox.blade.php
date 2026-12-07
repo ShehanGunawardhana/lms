@@ -60,13 +60,15 @@
         {{-- Two-Column Inbox Layout --}}
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
             {{-- Threads Sidebar --}}
-            <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col overflow-hidden min-h-[520px]">
+            <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col overflow-hidden min-h-[260px] lg:min-h-[520px]">
                 <div class="p-3.5 border-b border-slate-200 bg-slate-50">
+                    <label for="chat-thread-search" class="sr-only">{{ __('Search conversations or classes') }}</label>
                     <input
+                        id="chat-thread-search"
                         type="text"
                         wire:model.live.debounce.300ms="threadSearch"
                         placeholder="{{ __('Search conversations or classes...') }}"
-                        class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:border-brand-500 focus:ring-brand-500"
+                        class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 text-xs focus:border-brand-500 focus:ring-brand-500"
                     />
                 </div>
 

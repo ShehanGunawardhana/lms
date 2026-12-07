@@ -740,37 +740,37 @@
                                                 </div>
 
                                                 <!-- Optional Left / Right Images -->
-                                                <div class="grid grid-cols-2 gap-3 pl-8 pt-1 text-xs">
+                                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:pl-8 pt-1 text-xs">
                                                     <div>
-                                                        <span class="block text-[11px] text-slate-500 mb-1">{{ __('Left Image (Optional)') }}</span>
+                                                        <label for="opt-left-img-{{ $index }}" class="block text-[11px] text-slate-600 mb-1">{{ __('Left Image (Optional)') }}</label>
                                                         @if (isset($optionImages[$index]))
                                                             <div class="flex items-center gap-2">
-                                                                <img src="{{ $optionImages[$index]->temporaryUrl() }}" class="h-8 w-8 object-cover rounded-md" />
-                                                                <button type="button" wire:click="removeOptionImage({{ $index }})" class="text-rose-500 text-[10px] hover:underline">{{ __('Remove') }}</button>
+                                                                <img src="{{ $optionImages[$index]->temporaryUrl() }}" alt="{{ __('Matching left option :num preview', ['num' => $index + 1]) }}" class="h-8 w-8 object-cover rounded-md" />
+                                                                <button type="button" wire:click="removeOptionImage({{ $index }})" class="text-rose-600 text-[11px] hover:underline">{{ __('Remove') }}</button>
                                                             </div>
                                                         @elseif (!empty($opt['image_url']))
                                                             <div class="flex items-center gap-2">
-                                                                <img src="{{ $opt['image_url'] }}" class="h-8 w-8 object-cover rounded-md" />
-                                                                <button type="button" wire:click="removeOptionImage({{ $index }})" class="text-rose-500 text-[10px] hover:underline">{{ __('Remove') }}</button>
+                                                                <img src="{{ $opt['image_url'] }}" alt="{{ __('Matching left option :num image', ['num' => $index + 1]) }}" class="h-8 w-8 object-cover rounded-md" />
+                                                                <button type="button" wire:click="removeOptionImage({{ $index }})" class="text-rose-600 text-[11px] hover:underline">{{ __('Remove') }}</button>
                                                             </div>
                                                         @else
-                                                            <input type="file" wire:model="optionImages.{{ $index }}" accept="image/*" class="text-[11px] text-slate-500 file:mr-2 file:py-1 file:px-2 file:rounded-lg file:border-0 file:text-[10px] file:bg-slate-200 dark:file:bg-slate-700" />
+                                                            <input id="opt-left-img-{{ $index }}" type="file" wire:model="optionImages.{{ $index }}" accept="image/*" class="text-[11px] text-slate-600 file:mr-2 file:py-1.5 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:bg-slate-200 dark:file:bg-slate-700" />
                                                         @endif
                                                     </div>
                                                     <div>
-                                                        <span class="block text-[11px] text-slate-500 mb-1">{{ __('Right Match Image (Optional)') }}</span>
+                                                        <label for="opt-right-img-{{ $index }}" class="block text-[11px] text-slate-600 mb-1">{{ __('Right Match Image (Optional)') }}</label>
                                                         @if (isset($optionMatchImages[$index]))
                                                             <div class="flex items-center gap-2">
-                                                                <img src="{{ $optionMatchImages[$index]->temporaryUrl() }}" class="h-8 w-8 object-cover rounded-md" />
-                                                                <button type="button" wire:click="removeOptionMatchImage({{ $index }})" class="text-rose-500 text-[10px] hover:underline">{{ __('Remove') }}</button>
+                                                                <img src="{{ $optionMatchImages[$index]->temporaryUrl() }}" alt="{{ __('Matching right option :num preview', ['num' => $index + 1]) }}" class="h-8 w-8 object-cover rounded-md" />
+                                                                <button type="button" wire:click="removeOptionMatchImage({{ $index }})" class="text-rose-600 text-[11px] hover:underline">{{ __('Remove') }}</button>
                                                             </div>
                                                         @elseif (!empty($opt['match_image_url']))
                                                             <div class="flex items-center gap-2">
-                                                                <img src="{{ $opt['match_image_url'] }}" class="h-8 w-8 object-cover rounded-md" />
-                                                                <button type="button" wire:click="removeOptionMatchImage({{ $index }})" class="text-rose-500 text-[10px] hover:underline">{{ __('Remove') }}</button>
+                                                                <img src="{{ $opt['match_image_url'] }}" alt="{{ __('Matching right option :num image', ['num' => $index + 1]) }}" class="h-8 w-8 object-cover rounded-md" />
+                                                                <button type="button" wire:click="removeOptionMatchImage({{ $index }})" class="text-rose-600 text-[11px] hover:underline">{{ __('Remove') }}</button>
                                                             </div>
                                                         @else
-                                                            <input type="file" wire:model="optionMatchImages.{{ $index }}" accept="image/*" class="text-[11px] text-slate-500 file:mr-2 file:py-1 file:px-2 file:rounded-lg file:border-0 file:text-[10px] file:bg-slate-200 dark:file:bg-slate-700" />
+                                                            <input id="opt-right-img-{{ $index }}" type="file" wire:model="optionMatchImages.{{ $index }}" accept="image/*" class="text-[11px] text-slate-600 file:mr-2 file:py-1.5 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:bg-slate-200 dark:file:bg-slate-700" />
                                                         @endif
                                                     </div>
                                                 </div>

@@ -19,19 +19,19 @@
 
     {{-- Breadcrumb Navigation --}}
     <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <nav class="flex items-center gap-2 text-xs text-slate-500">
+        <nav aria-label="{{ __('Breadcrumb') }}" class="flex items-center flex-wrap gap-2 text-xs text-slate-600">
             <a href="{{ route('parent.dashboard') }}" class="hover:text-slate-900 transition-colors">{{ __('Dashboard') }}</a>
-            <span>/</span>
+            <span aria-hidden="true">/</span>
             <a href="{{ route('parent.activities', ['child' => $selectedChild?->id]) }}" class="hover:text-slate-900 transition-colors">{{ __('Nursery Activities') }}</a>
-            <span>/</span>
+            <span aria-hidden="true">/</span>
             <span class="text-slate-900 font-bold truncate max-w-xs">{{ $activity->title }}</span>
         </nav>
 
         <a
             href="{{ route('parent.activities', ['child' => $selectedChild?->id]) }}"
-            class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors shadow-2xs self-start"
+            class="inline-flex items-center gap-2 px-4 py-2 min-h-[44px] rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors shadow-2xs self-start"
         >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
             </svg>
             <span>{{ __('Back to Activities Feed') }}</span>
@@ -48,7 +48,7 @@
                         <button
                             type="button"
                             wire:click="selectChild({{ $child->id }})"
-                            class="inline-flex items-center gap-2 px-3 py-1 rounded-xl text-xs font-bold transition-all {{ $selectedChild?->id === $child->id ? 'bg-brand-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200' }}"
+                            class="inline-flex items-center gap-2 px-4 py-2 min-h-[44px] rounded-xl text-xs font-bold transition-all {{ $selectedChild?->id === $child->id ? 'bg-brand-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200' }}"
                         >
                             <span>{{ $child->full_name }}</span>
                             <span class="text-[10px] opacity-75">({{ $activity->statusForStudent($child->id)->label() }})</span>

@@ -24,6 +24,8 @@
     x-transition:leave="transition ease-in duration-200"
     x-transition:leave-start="opacity-100 scale-100"
     x-transition:leave-end="opacity-0 scale-95"
+    role="status"
+    aria-live="polite"
     class="p-4 rounded-xl bg-white shadow-xl border border-slate-200/80 border-l-4 {{ $borderColor }} flex items-start space-x-3"
 >
     <div class="mt-0.5 shrink-0">
@@ -47,7 +49,7 @@
         </div>
     </div>
 
-    <button type="button" @click="show = false" class="text-slate-400 hover:text-slate-600 p-0.5">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+    <button type="button" @click="show = false" aria-label="{{ __('Dismiss notification') }}" class="text-slate-500 hover:text-slate-700 p-1 rounded-lg min-h-[36px] min-w-[36px] inline-flex items-center justify-center">
+        <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
     </button>
 </div>

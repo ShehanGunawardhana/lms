@@ -10,9 +10,9 @@
     $baseClasses = 'inline-flex items-center justify-center font-semibold rounded-xl transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-offset-2 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none select-none';
 
     $sizeClasses = match($size) {
-        'sm' => 'px-3 py-1.5 text-xs min-h-[36px]',
+        'sm' => 'px-3 py-1.5 text-xs min-h-[38px]',
         'lg' => 'px-6 py-3.5 text-base min-h-[48px]',
-        default => 'px-4 py-2.5 text-sm min-h-[42px]',
+        default => 'px-4 py-2.5 text-sm min-h-[44px]',
     };
 
     $variantClasses = match($variant) {

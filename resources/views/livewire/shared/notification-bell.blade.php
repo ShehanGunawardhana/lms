@@ -1,11 +1,13 @@
-<div class="relative" wire:poll.15s @click.outside="notifDropdown = false">
+<div class="relative" wire:poll.15s @click.outside="notifDropdown = false" @keydown.escape.window="notifDropdown = false">
     <button
         type="button"
         @click="notifDropdown = !notifDropdown"
-        class="p-2 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 relative cursor-pointer"
+        :aria-expanded="notifDropdown"
+        aria-haspopup="menu"
+        class="p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 relative cursor-pointer min-h-[44px] min-w-[44px] inline-flex items-center justify-center"
         aria-label="{{ __('Notifications') }}"
     >
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg class="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
         </svg>
         @if ($unreadCount > 0)
@@ -19,7 +21,9 @@
         x-show="notifDropdown"
         x-transition
         x-cloak
-        class="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden z-50"
+        role="menu"
+        aria-label="{{ __('Recent Notifications') }}"
+        class="absolute right-0 mt-2 w-[calc(100vw-2rem)] sm:w-96 max-w-sm bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden z-50"
     >
         <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
             <span class="text-xs font-bold text-slate-800 uppercase tracking-wider">
@@ -58,7 +62,7 @@
                         @if ($message !== '')
                             <div class="text-xs text-slate-600 line-clamp-2">{{ $message }}</div>
                         @endif
-                        <div class="text-[10px] text-slate-400">
+                        <div class="text-[10px] text-slate-500">
                             {{ $notif->created_at?->diffForHumans() }}
                         </div>
                     </div>
