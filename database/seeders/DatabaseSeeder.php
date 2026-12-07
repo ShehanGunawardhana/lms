@@ -18,5 +18,9 @@ class DatabaseSeeder extends Seeder
             RolesAndPermissionsSeeder::class,
             SuperAdminSeeder::class,
         ]);
+
+        if ((bool) config('portal.seed_demo', false)) {
+            $this->call(DemoDataSeeder::class);
+        }
     }
 }

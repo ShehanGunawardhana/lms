@@ -199,4 +199,6 @@ return [
     ],
 
     'timezone' => 'UTC',
+
+    'seed_demo' => (bool) env('PORTAL_SEED_DEMO', false),
 ];
