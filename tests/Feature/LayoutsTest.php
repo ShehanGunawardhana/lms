@@ -1,6 +1,9 @@
 <?php
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
+
+uses(RefreshDatabase::class);
 
 beforeEach(function () {
     Route::get('/test-public-layout', function () {
@@ -51,3 +54,31 @@ test('guest layout renders authentication card', function () {
     $response->assertStatus(200);
     $response->assertSee('Login to Portal');
 });
+
+test('home and about pages render distinct content and highlight active navigation links', function () {
+    $homeResponse = $this->get(route('home'));
+    $homeResponse->assertOk();
+    $homeResponse->assertSee('Unified Education & Nursery Excellence');
+    $homeResponse->assertDontSee('Our Mission & Campus Model');
+    $homeResponse->assertSeeInOrder(['href="'.route('home').'"', 'aria-current="page"'], false);
+    expect(substr_count($homeResponse->getContent(), 'aria-current="page"'))->toBe(2);
+
+    $aboutResponse = $this->get(route('public.about'));
+    $aboutResponse->assertOk();
+    $aboutResponse->assertSee('Our Mission & Campus Model');
+    $aboutResponse->assertDontSee('Unified Education & Nursery Excellence');
+    $aboutResponse->assertSeeInOrder(['href="'.route('public.about').'"', 'aria-current="page"'], false);
+    expect(substr_count($aboutResponse->getContent(), 'aria-current="page"'))->toBe(2);
+});
+
+test('public pages mark only the current navigation item as active', function (string $routeName) {
+    $response = $this->get(route($routeName));
+
+    $response->assertOk();
+    $response->assertSeeInOrder(['href="'.route($routeName).'"', 'aria-current="page"'], false);
+    expect(substr_count($response->getContent(), 'aria-current="page"'))->toBe(2);
+})->with([
+    'lecturers' => 'public.lecturers',
+    'classes' => 'public.classes',
+    'apply' => 'public.apply',
+]);

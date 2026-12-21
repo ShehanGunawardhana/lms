@@ -9,11 +9,14 @@ use App\Enums\AnnouncementScope;
 use App\Enums\AssignmentStatus;
 use App\Enums\AttendanceMethod;
 use App\Enums\AttendanceStatus;
+use App\Enums\ChatThreadStatus;
 use App\Enums\ClassKind;
 use App\Enums\EnrollmentStatus;
 use App\Enums\MaterialKind;
 use App\Enums\MaterialVisibility;
 use App\Enums\PaymentStatus;
+use App\Enums\QuestionDifficulty;
+use App\Enums\QuestionType;
 use App\Enums\QuizMode;
 use App\Enums\QuizShowAnswersPolicy;
 use App\Enums\QuizStatus;
@@ -27,6 +30,9 @@ use App\Models\Assignment;
 use App\Models\AttendanceRecord;
 use App\Models\AuthorizedPickup;
 use App\Models\Batch;
+use App\Models\ChatMessage;
+use App\Models\ChatThread;
+use App\Models\ChildRegistration;
 use App\Models\ClassSchedule;
 use App\Models\ClassSession;
 use App\Models\EmergencyContact;
@@ -35,7 +41,10 @@ use App\Models\Institution;
 use App\Models\LearningMaterial;
 use App\Models\ParentProfile;
 use App\Models\Payment;
+use App\Models\Question;
+use App\Models\QuestionOption;
 use App\Models\Quiz;
+use App\Models\QuizQuestion;
 use App\Models\Receipt;
 use App\Models\SchoolClass;
 use App\Models\Student;
@@ -374,7 +383,7 @@ class DemoDataSeeder extends Seeder
             ]
         );
 
-        Quiz::firstOrCreate(
+        $quiz = Quiz::firstOrCreate(
             ['institution_id' => $institution->id, 'class_id' => $physicsClass->id, 'title' => 'Units & Measurements Quick Check'],
             [
                 'created_by' => $lecturer->id,
@@ -391,6 +400,52 @@ class DemoDataSeeder extends Seeder
                 'allow_negative_marking' => false,
                 'show_answers_policy' => QuizShowAnswersPolicy::AfterSubmission,
             ]
+        );
+
+        $q1 = Question::firstOrCreate(
+            ['institution_id' => $institution->id, 'title' => 'SI Unit of Force'],
+            [
+                'created_by' => $lecturer->id,
+                'type' => QuestionType::SingleChoice,
+                'question_text' => 'What is the SI derived unit of force?',
+                'explanation' => '1 Newton equals 1 kg·m/s².',
+                'difficulty' => QuestionDifficulty::Easy,
+                'default_marks' => 5,
+                'default_penalty_marks' => 0,
+                'is_active' => true,
+            ]
+        );
+        if ($q1->options()->doesntExist()) {
+            QuestionOption::create(['question_id' => $q1->id, 'option_text' => 'Newton (N)', 'is_correct' => true, 'order_position' => 1]);
+            QuestionOption::create(['question_id' => $q1->id, 'option_text' => 'Joule (J)', 'is_correct' => false, 'order_position' => 2]);
+            QuestionOption::create(['question_id' => $q1->id, 'option_text' => 'Watt (W)', 'is_correct' => false, 'order_position' => 3]);
+        }
+        QuizQuestion::firstOrCreate(
+            ['quiz_id' => $quiz->id, 'question_id' => $q1->id],
+            ['order_position' => 1, 'marks' => 5, 'penalty_marks' => 0]
+        );
+
+        $q2 = Question::firstOrCreate(
+            ['institution_id' => $institution->id, 'title' => 'Vector Quantity Example'],
+            [
+                'created_by' => $lecturer->id,
+                'type' => QuestionType::SingleChoice,
+                'question_text' => 'Which of the following is a vector quantity?',
+                'explanation' => 'Velocity has both magnitude and direction.',
+                'difficulty' => QuestionDifficulty::Easy,
+                'default_marks' => 5,
+                'default_penalty_marks' => 0,
+                'is_active' => true,
+            ]
+        );
+        if ($q2->options()->doesntExist()) {
+            QuestionOption::create(['question_id' => $q2->id, 'option_text' => 'Velocity', 'is_correct' => true, 'order_position' => 1]);
+            QuestionOption::create(['question_id' => $q2->id, 'option_text' => 'Mass', 'is_correct' => false, 'order_position' => 2]);
+            QuestionOption::create(['question_id' => $q2->id, 'option_text' => 'Temperature', 'is_correct' => false, 'order_position' => 3]);
+        }
+        QuizQuestion::firstOrCreate(
+            ['quiz_id' => $quiz->id, 'question_id' => $q2->id],
+            ['order_position' => 2, 'marks' => 5, 'penalty_marks' => 0]
         );
 
         // 8. Sample Approved Payment + Receipt & Pending Cashier Queue Slip
@@ -465,6 +520,102 @@ class DemoDataSeeder extends Seeder
                 'sent_at' => $today,
                 'recipients_count' => 8,
                 'created_by' => $superAdmin->id,
+            ]
+        );
+
+        // 10. Sample 1:1 Chat Conversations & Pending Parent Application for Admin Queue
+        $nurseryThread = ChatThread::firstOrCreate(
+            [
+                'thread_key' => ChatThread::buildThreadKey(
+                    $institution->id,
+                    $nurseryClass->id,
+                    $nurseryStudent->id,
+                    $nurseryTeacher->id,
+                    $parentUser->id
+                ),
+            ],
+            [
+                'institution_id' => $institution->id,
+                'class_id' => $nurseryClass->id,
+                'student_id' => $nurseryStudent->id,
+                'teacher_id' => $nurseryTeacher->id,
+                'guardian_user_id' => $parentUser->id,
+                'status' => ChatThreadStatus::Active,
+                'last_message_at' => $today,
+            ]
+        );
+        if ($nurseryThread->messages()->doesntExist()) {
+            ChatMessage::create([
+                'institution_id' => $institution->id,
+                'thread_id' => $nurseryThread->id,
+                'sender_id' => $nurseryTeacher->id,
+                'body' => 'Hello Nadia! Oliver enjoyed the color sorting craft today. Feel free to upload his home activity photo when ready.',
+            ]);
+        }
+
+        $studentThread = ChatThread::firstOrCreate(
+            [
+                'thread_key' => ChatThread::buildThreadKey(
+                    $institution->id,
+                    $physicsClass->id,
+                    $instituteStudent->id,
+                    $lecturer->id,
+                    null
+                ),
+            ],
+            [
+                'institution_id' => $institution->id,
+                'class_id' => $physicsClass->id,
+                'student_id' => $instituteStudent->id,
+                'teacher_id' => $lecturer->id,
+                'guardian_user_id' => null,
+                'status' => ChatThreadStatus::Active,
+                'last_message_at' => $today,
+            ]
+        );
+        if ($studentThread->messages()->doesntExist()) {
+            ChatMessage::create([
+                'institution_id' => $institution->id,
+                'thread_id' => $studentThread->id,
+                'sender_id' => $lecturer->id,
+                'body' => 'Hi Maya, Module 01 handout and the Units quick check quiz are published. Reach out here if you have questions.',
+            ]);
+        }
+
+        $pendingParent = User::firstOrCreate(
+            ['email' => 'pending.parent@portal.local'],
+            [
+                'institution_id' => $institution->id,
+                'name' => 'Roshan Jayawardena',
+                'phone' => '+94775556677',
+                'password' => Hash::make((string) config('portal.passwords.parent', 'password')),
+                'status' => 'pending',
+                'locale' => 'en',
+                'email_verified_at' => now(),
+            ]
+        );
+        $pendingParent->syncRoles([RoleName::Parent->value]);
+
+        $pendingProfile = ParentProfile::firstOrCreate(
+            ['institution_id' => $institution->id, 'user_id' => $pendingParent->id],
+            [
+                'relationship' => 'father',
+                'emergency_contact_name' => 'Amaya Jayawardena',
+                'emergency_contact_phone' => '+94778889900',
+                'consent_terms' => true,
+                'consent_child_safety' => true,
+                'consent_photo' => true,
+                'consented_at' => $today,
+            ]
+        );
+
+        ChildRegistration::firstOrCreate(
+            ['institution_id' => $institution->id, 'parent_profile_id' => $pendingProfile->id, 'first_name' => 'Liam'],
+            [
+                'last_name' => 'Jayawardena',
+                'dob' => '2022-09-12',
+                'gender' => 'male',
+                'nursery_group' => 'Playgroup',
             ]
         );
     }

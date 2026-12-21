@@ -48,23 +48,49 @@
                     </a>
                 </div>
 
+                @php
+                    $publicNavItems = [
+                        [
+                            'label' => __('Home'),
+                            'href' => Route::has('home') ? route('home') : url('/'),
+                            'active' => request()->routeIs('home'),
+                        ],
+                        [
+                            'label' => __('Lecturers & Teachers'),
+                            'href' => Route::has('public.lecturers') ? route('public.lecturers') : url('/#lecturers'),
+                            'active' => request()->routeIs('public.lecturers*'),
+                        ],
+                        [
+                            'label' => __('Classes & Programs'),
+                            'href' => Route::has('public.classes') ? route('public.classes') : url('/#classes'),
+                            'active' => request()->routeIs('public.classes*'),
+                        ],
+                        [
+                            'label' => __('Apply Online'),
+                            'href' => Route::has('public.apply') ? route('public.apply') : url('/apply'),
+                            'active' => request()->routeIs('public.apply*'),
+                        ],
+                        [
+                            'label' => __('About'),
+                            'href' => Route::has('public.about') ? route('public.about') : url('/about'),
+                            'active' => request()->routeIs('public.about'),
+                        ],
+                    ];
+                @endphp
+
                 <!-- Desktop Navigation Links -->
-                <nav class="hidden md:flex items-center space-x-1 lg:space-x-2">
-                    <a href="{{ url('/') }}" class="px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:text-brand-600 hover:bg-slate-100 transition-colors">
-                        {{ __('Home') }}
-                    </a>
-                    <a href="{{ Route::has('public.lecturers') ? route('public.lecturers') : url('/#lecturers') }}" class="px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:text-brand-600 hover:bg-slate-100 transition-colors">
-                        {{ __('Lecturers & Teachers') }}
-                    </a>
-                    <a href="{{ Route::has('public.classes') ? route('public.classes') : url('/#classes') }}" class="px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:text-brand-600 hover:bg-slate-100 transition-colors">
-                        {{ __('Classes & Programs') }}
-                    </a>
-                    <a href="{{ route('public.apply') }}" class="px-3 py-2 rounded-lg text-sm font-semibold text-brand-700 hover:text-brand-600 hover:bg-brand-50 transition-colors">
-                        {{ __('Apply Online') }}
-                    </a>
-                    <a href="{{ url('/#about') }}" class="px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:text-brand-600 hover:bg-slate-100 transition-colors">
-                        {{ __('About') }}
-                    </a>
+                <nav aria-label="{{ __('Primary Navigation') }}" class="hidden md:flex items-center space-x-1 lg:space-x-2">
+                    @foreach ($publicNavItems as $item)
+                        <a
+                            href="{{ $item['href'] }}"
+                            @if ($item['active']) aria-current="page" @endif
+                            class="px-3 py-2 rounded-lg text-sm transition-colors {{ $item['active']
+                                ? 'font-semibold bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-200/80'
+                                : 'font-medium text-slate-700 hover:text-brand-600 hover:bg-slate-100' }}"
+                        >
+                            {{ $item['label'] }}
+                        </a>
+                    @endforeach
                 </nav>
 
                 <!-- Auth Buttons & Action -->
@@ -102,18 +128,17 @@
 
         <!-- Mobile Dropdown Menu -->
         <nav id="public-mobile-menu" aria-label="{{ __('Mobile Menu') }}" x-show="mobileMenuOpen" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 -translate-y-2" x-transition:enter-end="opacity-100 translate-y-0" x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100 translate-y-0" x-transition:leave-end="opacity-0 -translate-y-2" x-cloak class="md:hidden border-b border-slate-200 bg-white px-4 pt-2 pb-6 space-y-2">
-            <a href="{{ url('/') }}" class="flex items-center px-3 py-3 rounded-lg text-base font-medium text-slate-800 hover:bg-slate-50 hover:text-brand-600 min-h-[44px]">
-                {{ __('Home') }}
-            </a>
-            <a href="{{ Route::has('public.lecturers') ? route('public.lecturers') : url('/#lecturers') }}" class="flex items-center px-3 py-3 rounded-lg text-base font-medium text-slate-800 hover:bg-slate-50 hover:text-brand-600 min-h-[44px]">
-                {{ __('Lecturers & Teachers') }}
-            </a>
-            <a href="{{ Route::has('public.classes') ? route('public.classes') : url('/#classes') }}" class="flex items-center px-3 py-3 rounded-lg text-base font-medium text-slate-800 hover:bg-slate-50 hover:text-brand-600 min-h-[44px]">
-                {{ __('Classes & Programs') }}
-            </a>
-            <a href="{{ route('public.apply') }}" class="flex items-center px-3 py-3 rounded-lg text-base font-semibold text-brand-700 hover:bg-brand-50 min-h-[44px]">
-                {{ __('Apply Online') }}
-            </a>
+            @foreach ($publicNavItems as $item)
+                <a
+                    href="{{ $item['href'] }}"
+                    @if ($item['active']) aria-current="page" @endif
+                    class="flex items-center px-3 py-3 rounded-lg text-base min-h-[44px] {{ $item['active']
+                        ? 'font-semibold bg-brand-50 text-brand-700 border-l-4 border-brand-600'
+                        : 'font-medium text-slate-800 hover:bg-slate-50 hover:text-brand-600' }}"
+                >
+                    {{ $item['label'] }}
+                </a>
+            @endforeach
             <div class="pt-3 border-t border-slate-100 flex flex-col space-y-2">
                 @auth
                     <a href="{{ url('/dashboard') }}" class="w-full text-center py-3 rounded-lg text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 min-h-[44px] flex items-center justify-center">

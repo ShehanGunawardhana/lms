@@ -91,6 +91,12 @@ Route::get('/', function () {
     return view('welcome', compact('institution'));
 })->name('home');
 
+Route::get('/about', function () {
+    $institution = current_institution() ?? Institution::first();
+
+    return view('about', compact('institution'));
+})->name('public.about');
+
 Route::get('/offline', function () {
     return view('offline');
 })->name('offline');
