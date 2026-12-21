@@ -365,13 +365,13 @@
 
     <!-- Create / Edit Question Modal -->
     @if ($showModal)
-        <div class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+        <div @keydown.escape.window="$wire.set('showModal', false)" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
             <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
-                <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity" wire:click="$set('showModal', false)"></div>
+                <div class="fixed inset-0 z-0 bg-slate-900/60 backdrop-blur-xs transition-opacity" wire:click="$set('showModal', false)"></div>
                 <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
 
-                <div class="inline-block align-bottom bg-white dark:bg-slate-800 rounded-3xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-3xl sm:w-full border border-slate-200 dark:border-slate-700">
-                    <form wire:submit.prevent="saveQuestion">
+                <div class="relative z-10 inline-block align-bottom bg-white dark:bg-slate-800 rounded-3xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-3xl sm:w-full border border-slate-200 dark:border-slate-700">
+                    <form wire:submit.prevent="saveQuestion" novalidate>
                         <!-- Modal Header -->
                         <div class="px-6 py-5 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
                             <h2 class="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -393,6 +393,17 @@
 
                         <!-- Modal Body -->
                         <div class="px-6 py-6 max-h-[75vh] overflow-y-auto space-y-6">
+                            @if ($errors->any())
+                                <div role="alert" class="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-800 dark:text-rose-200 space-y-1">
+                                    <p class="font-bold">{{ __('Please fix the following before saving:') }}</p>
+                                    <ul class="list-disc pl-4 space-y-0.5">
+                                        @foreach ($errors->all() as $err)
+                                            <li>{{ $err }}</li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            @endif
+
                             <!-- Question Type Selector -->
                             <div>
                                 <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-2">
@@ -463,8 +474,8 @@
                                         </label>
                                         <input
                                             type="number"
-                                            step="0.5"
-                                            min="0.5"
+                                            step="0.25"
+                                            min="0.25"
                                             wire:model="default_marks"
                                             class="block w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:ring-2 focus:ring-brand-500"
                                         />
@@ -998,6 +1009,13 @@
                             </div>
                         </div>
 
+                        @if ($errors->any())
+                            <div role="alert" class="px-6 py-3 bg-rose-50 dark:bg-rose-950/40 border-t border-rose-200 dark:border-rose-800 text-xs text-rose-800 dark:text-rose-200">
+                                <span class="font-bold">{{ __('Cannot save yet:') }}</span>
+                                <span>{{ $errors->first() }}</span>
+                            </div>
+                        @endif
+
                         <!-- Modal Footer -->
                         <div class="px-6 py-4 bg-slate-50 dark:bg-slate-900/50 border-t border-slate-200 dark:border-slate-700 flex items-center justify-end gap-3">
                             <button
@@ -1010,10 +1028,11 @@
                             <button
                                 type="submit"
                                 wire:loading.attr="disabled"
-                                class="inline-flex items-center px-5 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-xl shadow-sm shadow-brand-600/30 transition-colors focus:ring-2 focus:ring-brand-500"
+                                wire:target="saveQuestion"
+                                class="inline-flex items-center px-5 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-xl shadow-sm shadow-brand-600/30 transition-colors focus:ring-2 focus:ring-brand-500 disabled:opacity-60"
                             >
-                                <span wire:loading.remove>{{ $isEditing ? __('Update Question') : __('Save Question') }}</span>
-                                <span wire:loading>{{ __('Saving...') }}</span>
+                                <span wire:loading.remove wire:target="saveQuestion">{{ $isEditing ? __('Update Question') : __('Save Question') }}</span>
+                                <span wire:loading wire:target="saveQuestion">{{ __('Saving...') }}</span>
                             </button>
                         </div>
                     </form>
@@ -1024,12 +1043,12 @@
 
     <!-- Question Preview Modal -->
     @if ($showPreviewModal && $previewQuestion)
-        <div class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="preview-title" role="dialog" aria-modal="true">
+        <div @keydown.escape.window="$wire.set('showPreviewModal', false)" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="preview-title" role="dialog" aria-modal="true">
             <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
-                <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity" wire:click="$set('showPreviewModal', false)"></div>
+                <div class="fixed inset-0 z-0 bg-slate-900/60 backdrop-blur-xs transition-opacity" wire:click="$set('showPreviewModal', false)"></div>
                 <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
 
-                <div class="inline-block align-bottom bg-white dark:bg-slate-800 rounded-3xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-2xl sm:w-full border border-slate-200 dark:border-slate-700">
+                <div class="relative z-10 inline-block align-bottom bg-white dark:bg-slate-800 rounded-3xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-2xl sm:w-full border border-slate-200 dark:border-slate-700">
                     <!-- Preview Header -->
                     <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
                         <div class="flex items-center gap-2">
@@ -1228,12 +1247,12 @@
 
     <!-- Delete Confirmation Modal -->
     @if ($showDeleteModal)
-        <div class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="delete-title" role="dialog" aria-modal="true">
+        <div @keydown.escape.window="$wire.set('showDeleteModal', false)" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="delete-title" role="dialog" aria-modal="true">
             <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
-                <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity" wire:click="$set('showDeleteModal', false)"></div>
+                <div class="fixed inset-0 z-0 bg-slate-900/60 backdrop-blur-xs transition-opacity" wire:click="$set('showDeleteModal', false)"></div>
                 <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
 
-                <div class="inline-block align-bottom bg-white dark:bg-slate-800 rounded-3xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-md sm:w-full border border-slate-200 dark:border-slate-700 p-6">
+                <div class="relative z-10 inline-block align-bottom bg-white dark:bg-slate-800 rounded-3xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-md sm:w-full border border-slate-200 dark:border-slate-700 p-6">
                     <div class="flex items-center gap-4">
                         <div class="p-3 bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400 rounded-2xl shrink-0">
                             <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">

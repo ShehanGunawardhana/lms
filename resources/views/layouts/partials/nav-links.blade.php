@@ -70,10 +70,26 @@
         </a>
     @endhasanyrole
 
+    @php
+        $navUser = auth()->user();
+        $isAdminOrSuper = $navUser?->hasAnyRole(['super_admin', 'admin']) ?? false;
+        $isTeacherOnly = ($navUser?->hasRole('teacher') ?? false) && ! $isAdminOrSuper;
+        $isNurseryOnlyTeacher = $isTeacherOnly && ($navUser?->isNurseryOnlyTeacher() ?? false);
+        $isInstituteOnlyTeacher = $isTeacherOnly && ($navUser?->isInstituteOnlyTeacher() ?? false);
+        $showNurseryActivitiesLink = $navUser !== null && (
+            $isAdminOrSuper
+            || $navUser->hasRole('parent')
+            || ($isTeacherOnly && ! $isInstituteOnlyTeacher)
+        );
+        $showTeacherInstituteLinks = $isAdminOrSuper || ($isTeacherOnly && ! $isNurseryOnlyTeacher);
+        $showAssignmentsLink = $showTeacherInstituteLinks || ($navUser?->hasRole('student') ?? false);
+        $showStudentQuizzesLink = $navUser?->hasAnyRole(['student', 'parent']) ?? false;
+    @endphp
+
     <!-- Nursery Section (Module Toggled) -->
-    @if (config('portal.modules.nursery', true))
+    @if (config('portal.modules.nursery', true) && $showNurseryActivitiesLink)
         @php
-            $activitiesRoute = auth()->user()?->hasRole(\App\Enums\RoleName::Parent->value)
+            $activitiesRoute = $navUser->hasRole(\App\Enums\RoleName::Parent->value)
                 ? (Route::has('parent.activities') ? route('parent.activities') : url('/parent/activities'))
                 : (Route::has('teacher.activities') ? route('teacher.activities') : url('/teacher/activities'));
         @endphp
@@ -85,7 +101,7 @@
             <span class="ml-auto text-[10px] font-bold bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded">{{ __('Nursery') }}</span>
         </a>
 
-        @if (auth()->user()?->hasRole(\App\Enums\RoleName::Parent->value))
+        @if ($navUser->hasRole(\App\Enums\RoleName::Parent->value))
             <a href="{{ route('parent.progress') }}" class="group flex items-center px-3 py-2.5 text-sm font-medium rounded-xl transition-all duration-150 {{ request()->is('parent/progress*') ? 'bg-amber-600 text-white shadow-md shadow-amber-600/30' : 'text-slate-300 hover:text-white hover:bg-slate-800' }}">
                 <svg class="mr-3 shrink-0 h-5 w-5 {{ request()->is('parent/progress*') ? 'text-white' : 'text-amber-400 group-hover:text-amber-300' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
@@ -103,24 +119,28 @@
     @endif
 
     <!-- Assignments & Quizzes -->
-    @php
-        $assignmentsRoute = auth()->user()?->hasRole(\App\Enums\RoleName::Student->value)
-            ? (Route::has('student.assignments') ? route('student.assignments') : url('/assignments'))
-            : (Route::has('teacher.assignments') ? route('teacher.assignments') : url('/assignments'));
-    @endphp
-    <a href="{{ $assignmentsRoute }}" class="group flex items-center px-3 py-2.5 text-sm font-medium rounded-xl transition-all duration-150 {{ (request()->is('assignments*') || request()->is('teacher/assignments*') || request()->is('student/assignments*')) ? 'bg-brand-600 text-white shadow-md shadow-brand-600/30 font-semibold' : 'text-slate-300 hover:text-white hover:bg-slate-800' }}">
-        <svg class="mr-3 shrink-0 h-5 w-5 {{ (request()->is('assignments*') || request()->is('teacher/assignments*') || request()->is('student/assignments*')) ? 'text-white' : 'text-slate-400 group-hover:text-white' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-        </svg>
-        <span>{{ __('Assignments') }}</span>
-    </a>
+    @if ($showAssignmentsLink)
+        @php
+            $assignmentsRoute = $navUser?->hasRole(\App\Enums\RoleName::Student->value)
+                ? (Route::has('student.assignments') ? route('student.assignments') : url('/assignments'))
+                : (Route::has('teacher.assignments') ? route('teacher.assignments') : url('/assignments'));
+        @endphp
+        <a href="{{ $assignmentsRoute }}" class="group flex items-center px-3 py-2.5 text-sm font-medium rounded-xl transition-all duration-150 {{ (request()->is('assignments*') || request()->is('teacher/assignments*') || request()->is('student/assignments*')) ? 'bg-brand-600 text-white shadow-md shadow-brand-600/30 font-semibold' : 'text-slate-300 hover:text-white hover:bg-slate-800' }}">
+            <svg class="mr-3 shrink-0 h-5 w-5 {{ (request()->is('assignments*') || request()->is('teacher/assignments*') || request()->is('student/assignments*')) ? 'text-white' : 'text-slate-400 group-hover:text-white' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+            </svg>
+            <span>{{ __('Assignments') }}</span>
+        </a>
+    @endif
 
-    <a href="{{ Route::has('quizzes.index') ? route('quizzes.index') : url('/quizzes') }}" class="group flex items-center px-3 py-2.5 text-sm font-medium rounded-xl transition-all duration-150 {{ request()->is('quizzes*') ? 'bg-brand-600 text-white shadow-md shadow-brand-600/30' : 'text-slate-300 hover:text-white hover:bg-slate-800' }}">
-        <svg class="mr-3 shrink-0 h-5 w-5 {{ request()->is('quizzes*') ? 'text-white' : 'text-slate-400 group-hover:text-white' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-        </svg>
-        <span>{{ __('Quizzes & Papers') }}</span>
-    </a>
+    @if ($showStudentQuizzesLink)
+        <a href="{{ Route::has('quizzes.index') ? route('quizzes.index') : url('/quizzes') }}" class="group flex items-center px-3 py-2.5 text-sm font-medium rounded-xl transition-all duration-150 {{ request()->is('quizzes*') ? 'bg-brand-600 text-white shadow-md shadow-brand-600/30' : 'text-slate-300 hover:text-white hover:bg-slate-800' }}">
+            <svg class="mr-3 shrink-0 h-5 w-5 {{ request()->is('quizzes*') ? 'text-white' : 'text-slate-400 group-hover:text-white' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            <span>{{ __('Quizzes & Papers') }}</span>
+        </a>
+    @endif
 
     @hasrole('student')
         <a href="{{ route('student.live-quiz') }}" class="group flex items-center px-3 py-2.5 text-sm font-medium rounded-xl transition-all duration-150 {{ request()->is('student/live-quiz*') ? 'bg-amber-600 text-white shadow-md shadow-amber-600/30 font-semibold' : 'text-slate-300 hover:text-white hover:bg-slate-800' }}">
@@ -153,12 +173,14 @@
             <span>{{ __('Class Applications') }}</span>
         </a>
 
-        <a href="{{ route('teacher.materials.index') }}" class="group flex items-center px-3 py-2.5 text-sm font-medium rounded-xl transition-all duration-150 {{ request()->is('teacher/materials*') ? 'bg-brand-600 text-white shadow-md shadow-brand-600/30 font-semibold' : 'text-slate-300 hover:text-white hover:bg-slate-800' }}">
-            <svg class="mr-3 shrink-0 h-5 w-5 {{ request()->is('teacher/materials*') ? 'text-white' : 'text-slate-400 group-hover:text-white' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
-            </svg>
-            <span>{{ __('Lecture Materials') }}</span>
-        </a>
+        @if ($showTeacherInstituteLinks)
+            <a href="{{ route('teacher.materials.index') }}" class="group flex items-center px-3 py-2.5 text-sm font-medium rounded-xl transition-all duration-150 {{ request()->is('teacher/materials*') ? 'bg-brand-600 text-white shadow-md shadow-brand-600/30 font-semibold' : 'text-slate-300 hover:text-white hover:bg-slate-800' }}">
+                <svg class="mr-3 shrink-0 h-5 w-5 {{ request()->is('teacher/materials*') ? 'text-white' : 'text-slate-400 group-hover:text-white' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+                </svg>
+                <span>{{ __('Lecture Materials') }}</span>
+            </a>
+        @endif
     @endhasanyrole
 
     <!-- Operations Section (Institute Module) -->

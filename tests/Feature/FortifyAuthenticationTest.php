@@ -9,7 +9,9 @@ use App\Services\InstitutionContext;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Database\Seeders\SuperAdminSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class FortifyAuthenticationTest extends TestCase
@@ -177,5 +179,25 @@ class FortifyAuthenticationTest extends TestCase
 
         $this->assertGuest();
         $response->assertRedirect('/');
+    }
+
+    public function test_expired_csrf_token_redirects_with_refresh_warning_and_strips_password(): void
+    {
+        Route::post('/_test/csrf-expired', function () {
+            throw new TokenMismatchException('CSRF token mismatch.');
+        })->middleware('web');
+
+        $response = $this->from(route('login'))
+            ->post('/_test/csrf-expired', [
+                '_token' => 'stale-expired-token',
+                'email' => 'teacher@portal.local',
+                'password' => 'secret-pass',
+            ]);
+
+        $this->assertGuest();
+        $response->assertRedirect(route('login'));
+        $response->assertSessionHas('warning');
+        $response->assertSessionHasInput('email', 'teacher@portal.local');
+        expect(session()->getOldInput('password'))->toBeNull();
     }
 }

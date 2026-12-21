@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Teacher;
 
+use App\Enums\ClassKind;
 use App\Enums\MaterialKind;
 use App\Enums\MaterialVisibility;
 use App\Enums\QuizMode;
@@ -107,6 +108,7 @@ class MaterialManager extends Component
             ]),
             403
         );
+        abort_if($actor->isNurseryOnlyTeacher(), 403);
         $this->authorize('viewAny', LearningMaterial::class);
     }
 
@@ -358,7 +360,8 @@ class MaterialManager extends Component
             ->orderBy('title');
 
         if ($this->isTeacherOnly($actor)) {
-            $query->where('teacher_id', $actor->id);
+            $query->where('teacher_id', $actor->id)
+                ->where('kind', ClassKind::InstituteClass->value);
         }
 
         /** @var Collection<int, SchoolClass> $classes */
@@ -531,6 +534,7 @@ class MaterialManager extends Component
             $teacherClassIds = SchoolClass::withoutGlobalScope(InstitutionScope::class)
                 ->where('institution_id', $institutionId)
                 ->where('teacher_id', $actor->id)
+                ->where('kind', ClassKind::InstituteClass->value)
                 ->pluck('id');
 
             $query->whereIn('class_id', $teacherClassIds);

@@ -162,6 +162,10 @@ class ActivityManager extends Component
 
     public function mount(): void
     {
+        /** @var User|null $user */
+        $user = auth()->user();
+        abort_if($user instanceof User && $user->isInstituteOnlyTeacher(), 403);
+
         $this->publishDate = now()->toDateString();
     }
 
@@ -856,10 +860,11 @@ class ActivityManager extends Component
         // Available classes for dropdown and filter
         $classes = SchoolClass::where('institution_id', $institutionId)
             ->when(! $user->hasAnyRole([RoleName::SuperAdmin->value, RoleName::Admin->value]), function (Builder $q) use ($user) {
-                $q->where(function (Builder $sub) use ($user) {
-                    $sub->where('teacher_id', $user->id)
-                        ->orWhere('kind', ClassKind::NurseryGroup);
-                });
+                $q->where('kind', ClassKind::NurseryGroup->value)
+                    ->where(function (Builder $sub) use ($user) {
+                        $sub->where('teacher_id', $user->id)
+                            ->orWhere('kind', ClassKind::NurseryGroup->value);
+                    });
             })
             ->orderBy('title')
             ->get();

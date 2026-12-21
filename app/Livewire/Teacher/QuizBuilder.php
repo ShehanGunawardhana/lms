@@ -9,6 +9,7 @@ use App\Enums\QuestionType;
 use App\Enums\QuizMode;
 use App\Enums\QuizShowAnswersPolicy;
 use App\Enums\QuizStatus;
+use App\Enums\RoleName;
 use App\Models\Activity;
 use App\Models\ClassSession;
 use App\Models\Question;
@@ -77,7 +78,7 @@ class QuizBuilder extends Component
 
     public ?int $maxAttempts = 1;
 
-    public float $passPercentage = 50.0;
+    public float|string|null $passPercentage = 50.0;
 
     public bool $shuffleQuestions = false;
 
@@ -197,12 +198,16 @@ class QuizBuilder extends Component
         $this->editingQuizId = null;
         $this->activeModalTab = 'settings';
 
+        /** @var User|null $actor */
+        $actor = auth()->user();
+        $isNurseryTeacher = $actor instanceof User && $actor->isNurseryOnlyTeacher();
+
         $this->title = '';
         $this->description = '';
         $this->instructions = 'Read each question carefully before submitting your answer.';
-        $this->mode = QuizMode::Standard->value;
+        $this->mode = $isNurseryTeacher ? QuizMode::Nursery->value : QuizMode::Standard->value;
         $this->status = QuizStatus::Draft->value;
-        $this->timeLimitMinutes = 30;
+        $this->timeLimitMinutes = $isNurseryTeacher ? null : 30;
         $this->maxAttempts = 1;
         $this->passPercentage = 50.0;
         $this->shuffleQuestions = false;
@@ -389,6 +394,13 @@ class QuizBuilder extends Component
         return $sum;
     }
 
+    public function updating(string $property, mixed $value): void
+    {
+        if (in_array($property, ['timeLimitMinutes', 'maxAttempts', 'selectedClassId', 'selectedActivityId', 'selectedSessionId', 'startsAt', 'endsAt'], true) && $value === '') {
+            $this->{$property} = null;
+        }
+    }
+
     public function saveQuiz(): void
     {
         $institutionId = $this->getInstitutionId();
@@ -408,61 +420,59 @@ class QuizBuilder extends Component
             $quiz->created_by = $user->id;
         }
 
-        $this->validate([
-            'title' => 'required|string|max:255',
-            'description' => 'nullable|string|max:2000',
-            'instructions' => 'nullable|string|max:2000',
-            'mode' => 'required|in:standard,nursery,live,paper',
-            'status' => 'required|in:draft,published,archived',
-            'timeLimitMinutes' => 'nullable|integer|min:0|max:1440',
-            'maxAttempts' => 'nullable|integer|min:0|max:100',
-            'passPercentage' => 'required|numeric|min:0|max:100',
-            'showAnswersPolicy' => 'required|in:after_submission,after_closing,never',
-            'startsAt' => 'nullable|date',
-            'endsAt' => 'nullable|date',
-            'attachmentType' => 'required|in:standalone,class,activity,session',
-            'selectedClassId' => 'nullable|integer',
-            'selectedActivityId' => 'nullable|integer',
-            'selectedSessionId' => 'nullable|integer',
-        ]);
+        try {
+            $this->validate([
+                'title' => 'required|string|max:255',
+                'description' => 'nullable|string|max:2000',
+                'instructions' => 'nullable|string|max:2000',
+                'mode' => 'required|in:standard,nursery,live,paper',
+                'status' => 'required|in:draft,published,archived',
+                'timeLimitMinutes' => 'nullable|integer|min:0|max:1440',
+                'maxAttempts' => 'nullable|integer|min:0|max:100',
+                'passPercentage' => 'required|numeric|min:0|max:100',
+                'showAnswersPolicy' => 'required|in:after_submission,after_closing,never',
+                'startsAt' => 'nullable|date',
+                'endsAt' => 'nullable|date',
+                'attachmentType' => 'required|in:standalone,class,activity,session',
+                'selectedClassId' => [$this->attachmentType === 'class' ? 'required' : 'nullable', 'integer'],
+                'selectedActivityId' => [$this->attachmentType === 'activity' ? 'required' : 'nullable', 'integer'],
+                'selectedSessionId' => [$this->attachmentType === 'session' ? 'required' : 'nullable', 'integer'],
+            ], [
+                'selectedClassId.required' => __('Please select a class.'),
+                'selectedActivityId.required' => __('Please select an activity.'),
+                'selectedSessionId.required' => __('Please select a class session.'),
+            ]);
 
-        if ($this->startsAt && $this->endsAt) {
-            $starts = Carbon::parse($this->startsAt);
-            $ends = Carbon::parse($this->endsAt);
-            if ($ends->lt($starts)) {
-                $this->addError('endsAt', __('End date and time cannot be earlier than start date.'));
+            if ($this->startsAt && $this->endsAt) {
+                $starts = Carbon::parse($this->startsAt);
+                $ends = Carbon::parse($this->endsAt);
+                if ($ends->lt($starts)) {
+                    $this->addError('endsAt', __('End date and time cannot be earlier than start date.'));
+                    throw ValidationException::withMessages($this->getErrorBag()->toArray());
+                }
+            }
+
+            if ($this->status === QuizStatus::Published->value && empty($this->selectedQuestions)) {
+                $this->addError('status', __('A quiz must have at least one question before it can be published.'));
                 throw ValidationException::withMessages($this->getErrorBag()->toArray());
             }
-        }
 
-        if ($this->status === QuizStatus::Published->value && empty($this->selectedQuestions)) {
-            $this->addError('status', __('A quiz must have at least one question before it can be published.'));
-            throw ValidationException::withMessages($this->getErrorBag()->toArray());
-        }
+            $classId = $this->attachmentType === 'class' ? $this->selectedClassId : null;
+            $activityId = $this->attachmentType === 'activity' ? $this->selectedActivityId : null;
+            $sessionId = $this->attachmentType === 'session' ? $this->selectedSessionId : null;
+        } catch (ValidationException $e) {
+            $errorKeys = array_keys($e->errors());
+            if (array_intersect($errorKeys, ['title', 'description', 'instructions', 'mode', 'timeLimitMinutes', 'maxAttempts', 'passPercentage', 'showAnswersPolicy', 'startsAt', 'endsAt']) !== []) {
+                $this->activeModalTab = 'settings';
+            } elseif (array_intersect($errorKeys, ['attachmentType', 'selectedClassId', 'selectedActivityId', 'selectedSessionId']) !== []) {
+                $this->activeModalTab = 'attachment';
+            } elseif (in_array('status', $errorKeys, true) && $this->status === QuizStatus::Published->value && empty($this->selectedQuestions)) {
+                $this->activeModalTab = 'questions';
+            } else {
+                $this->activeModalTab = 'settings';
+            }
 
-        // Validate attachment references
-        $classId = null;
-        $activityId = null;
-        $sessionId = null;
-
-        if ($this->attachmentType === 'class') {
-            if (! $this->selectedClassId) {
-                $this->addError('selectedClassId', __('Please select a class.'));
-                throw ValidationException::withMessages($this->getErrorBag()->toArray());
-            }
-            $classId = $this->selectedClassId;
-        } elseif ($this->attachmentType === 'activity') {
-            if (! $this->selectedActivityId) {
-                $this->addError('selectedActivityId', __('Please select an activity.'));
-                throw ValidationException::withMessages($this->getErrorBag()->toArray());
-            }
-            $activityId = $this->selectedActivityId;
-        } elseif ($this->attachmentType === 'session') {
-            if (! $this->selectedSessionId) {
-                $this->addError('selectedSessionId', __('Please select a class session.'));
-                throw ValidationException::withMessages($this->getErrorBag()->toArray());
-            }
-            $sessionId = $this->selectedSessionId;
+            throw $e;
         }
 
         DB::transaction(function () use ($quiz, $classId, $activityId, $sessionId) {
@@ -473,7 +483,7 @@ class QuizBuilder extends Component
             $quiz->status = QuizStatus::from($this->status);
             $quiz->time_limit_minutes = $this->timeLimitMinutes ?: null;
             $quiz->max_attempts = $this->maxAttempts ?: null;
-            $quiz->pass_percentage = $this->passPercentage;
+            $quiz->pass_percentage = (float) $this->passPercentage;
             $quiz->shuffle_questions = $this->shuffleQuestions;
             $quiz->shuffle_options = $this->shuffleOptions;
             $quiz->allow_negative_marking = $this->allowNegativeMarking;
@@ -653,10 +663,23 @@ class QuizBuilder extends Component
     public function render(): View
     {
         $institutionId = $this->getInstitutionId();
+        /** @var User|null $user */
+        $user = auth()->user();
+        $isTeacherOnly = $user instanceof User
+            && $user->hasRole(RoleName::Teacher->value)
+            && ! $user->hasAnyRole([RoleName::SuperAdmin->value, RoleName::Admin->value]);
 
-        // 1. Quizzes Query with filters
-        $quizzesQuery = Quiz::query()
+        // 1. Quizzes Query with filters (scoped to teacher's own quizzes / classes)
+        $quizzesBase = Quiz::query()
             ->where('institution_id', $institutionId)
+            ->when($isTeacherOnly, function (Builder $q) use ($user): void {
+                $q->where(function (Builder $sub) use ($user): void {
+                    $sub->where('created_by', $user->id)
+                        ->orWhereHas('schoolClass', fn (Builder $sc) => $sc->where('teacher_id', $user->id));
+                });
+            });
+
+        $quizzesQuery = (clone $quizzesBase)
             ->with(['creator', 'schoolClass', 'activity', 'classSession'])
             ->withCount('quizQuestions');
 
@@ -696,11 +719,11 @@ class QuizBuilder extends Component
 
         // 2. Metrics counters
         $metrics = [
-            'total' => Quiz::where('institution_id', $institutionId)->count(),
-            'published' => Quiz::where('institution_id', $institutionId)->where('status', QuizStatus::Published)->count(),
-            'draft' => Quiz::where('institution_id', $institutionId)->where('status', QuizStatus::Draft)->count(),
-            'nursery' => Quiz::where('institution_id', $institutionId)->where('mode', QuizMode::Nursery)->count(),
-            'standalone' => Quiz::where('institution_id', $institutionId)->whereNull('class_id')->whereNull('activity_id')->whereNull('class_session_id')->count(),
+            'total' => (clone $quizzesBase)->count(),
+            'published' => (clone $quizzesBase)->where('status', QuizStatus::Published)->count(),
+            'draft' => (clone $quizzesBase)->where('status', QuizStatus::Draft)->count(),
+            'nursery' => (clone $quizzesBase)->where('mode', QuizMode::Nursery)->count(),
+            'standalone' => (clone $quizzesBase)->whereNull('class_id')->whereNull('activity_id')->whereNull('class_session_id')->count(),
         ];
 
         // 3. Question Bank Picker query if modal is open
@@ -714,6 +737,7 @@ class QuizBuilder extends Component
             $alreadySelectedIds = array_column($this->selectedQuestions, 'question_id');
 
             $pickerQuery = Question::where('institution_id', $institutionId)
+                ->when($isTeacherOnly, fn (Builder $q) => $q->where('created_by', $user->id))
                 ->where('is_active', true)
                 ->whereNotIn('id', $alreadySelectedIds)
                 ->with(['tags', 'imageFile', 'audioFile']);
@@ -744,9 +768,21 @@ class QuizBuilder extends Component
         }
 
         // 4. Attachment options
-        $classes = SchoolClass::where('institution_id', $institutionId)->orderBy('title')->get();
-        $activities = Activity::where('institution_id', $institutionId)->orderByDesc('created_at')->get();
+        $classes = SchoolClass::where('institution_id', $institutionId)
+            ->when($isTeacherOnly, fn (Builder $q) => $q->where('teacher_id', $user->id))
+            ->orderBy('title')
+            ->get();
+        $activities = Activity::where('institution_id', $institutionId)
+            ->when($isTeacherOnly, function (Builder $q) use ($user): void {
+                $q->where(function (Builder $sub) use ($user): void {
+                    $sub->where('created_by', $user->id)
+                        ->orWhereHas('schoolClass', fn (Builder $sc) => $sc->where('teacher_id', $user->id));
+                });
+            })
+            ->orderByDesc('created_at')
+            ->get();
         $sessions = ClassSession::where('institution_id', $institutionId)
+            ->when($isTeacherOnly, fn (Builder $q) => $q->whereHas('schoolClass', fn (Builder $sc) => $sc->where('teacher_id', $user->id)))
             ->with('schoolClass')
             ->orderByDesc('date')
             ->take(30)

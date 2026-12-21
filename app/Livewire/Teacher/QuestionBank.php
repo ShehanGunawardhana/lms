@@ -6,6 +6,7 @@ namespace App\Livewire\Teacher;
 
 use App\Enums\QuestionDifficulty;
 use App\Enums\QuestionType;
+use App\Enums\RoleName;
 use App\Models\Question;
 use App\Models\QuestionOption;
 use App\Models\Tag;
@@ -62,9 +63,9 @@ class QuestionBank extends Component
 
     public string $difficulty = 'medium';
 
-    public float $default_marks = 1.0;
+    public float|string|null $default_marks = 1.0;
 
-    public float $default_penalty_marks = 0.0;
+    public float|string|null $default_penalty_marks = 0.0;
 
     public bool $is_active = true;
 
@@ -152,6 +153,17 @@ class QuestionBank extends Component
     public function updatingStatusFilter(): void
     {
         $this->resetPage();
+    }
+
+    public function updating(string $property, mixed $value): void
+    {
+        if ($property === 'default_marks' && $value === '') {
+            $this->default_marks = null;
+        }
+
+        if ($property === 'default_penalty_marks' && ($value === '' || $value === null)) {
+            $this->default_penalty_marks = 0.0;
+        }
     }
 
     public function updatedType(string $newType): void
@@ -580,7 +592,23 @@ class QuestionBank extends Component
             'optionMatchImages.*' => 'nullable|file|mimes:jpg,jpeg,png|max:51200',
         ];
 
-        $this->validate($rules);
+        try {
+            $this->validate($rules);
+        } catch (ValidationException $e) {
+            foreach ($e->errors() as $field => $messages) {
+                foreach ($messages as $message) {
+                    $this->addError($field, $message);
+                }
+            }
+
+            try {
+                $this->validateOptions();
+            } catch (ValidationException) {
+                // Option errors are collected onto the component error bag alongside rule errors.
+            }
+
+            throw ValidationException::withMessages($this->getErrorBag()->toArray());
+        }
 
         // Custom validation based on Question Type
         $this->validateOptions();
@@ -612,8 +640,8 @@ class QuestionBank extends Component
                 'explanation' => trim($this->explanation) !== '' ? trim($this->explanation) : null,
                 'hint' => trim($this->hint) !== '' ? trim($this->hint) : null,
                 'difficulty' => $this->difficulty,
-                'default_marks' => $this->default_marks,
-                'default_penalty_marks' => $this->default_penalty_marks,
+                'default_marks' => (float) $this->default_marks,
+                'default_penalty_marks' => (float) ($this->default_penalty_marks ?? 0.0),
                 'settings' => ! empty($settings) ? $settings : null,
                 'image_file_id' => $imageFileId,
                 'audio_file_id' => $audioFileId,
@@ -1032,8 +1060,16 @@ class QuestionBank extends Component
     public function render(): View
     {
         $institutionId = $this->getInstitutionId();
+        /** @var User|null $user */
+        $user = auth()->user();
+        $isTeacherOnly = $user instanceof User
+            && $user->hasRole(RoleName::Teacher->value)
+            && ! $user->hasAnyRole([RoleName::SuperAdmin->value, RoleName::Admin->value]);
 
-        $query = Question::where('institution_id', $institutionId)
+        $baseQuery = Question::where('institution_id', $institutionId)
+            ->when($isTeacherOnly, fn ($q) => $q->where('created_by', $user->id));
+
+        $query = (clone $baseQuery)
             ->with(['creator', 'options.imageFile', 'options.audioFile', 'options.matchImageFile', 'imageFile', 'audioFile', 'tags'])
             ->latest('id');
 
@@ -1067,11 +1103,11 @@ class QuestionBank extends Component
         $questions = $query->paginate(12);
 
         // Metrics
-        $totalQuestions = Question::where('institution_id', $institutionId)->count();
-        $autoMarkedCount = Question::where('institution_id', $institutionId)
+        $totalQuestions = (clone $baseQuery)->count();
+        $autoMarkedCount = (clone $baseQuery)
             ->where('type', '!=', QuestionType::ShortAnswer->value)
             ->count();
-        $manualMarkedCount = Question::where('institution_id', $institutionId)
+        $manualMarkedCount = (clone $baseQuery)
             ->where('type', QuestionType::ShortAnswer->value)
             ->count();
         $totalTagsCount = Tag::where('institution_id', $institutionId)->count();

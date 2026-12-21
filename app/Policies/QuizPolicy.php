@@ -62,15 +62,7 @@ class QuizPolicy extends BasePolicy
      */
     public function update(User $user, Quiz $quiz): bool
     {
-        if (! $this->belongsToSameInstitution($user, $quiz)) {
-            return false;
-        }
-
-        return $user->hasAnyRole([
-            RoleName::SuperAdmin->value,
-            RoleName::Admin->value,
-            RoleName::Teacher->value,
-        ]);
+        return $this->managesQuiz($user, $quiz);
     }
 
     /**
@@ -78,15 +70,7 @@ class QuizPolicy extends BasePolicy
      */
     public function delete(User $user, Quiz $quiz): bool
     {
-        if (! $this->belongsToSameInstitution($user, $quiz)) {
-            return false;
-        }
-
-        return $user->hasAnyRole([
-            RoleName::SuperAdmin->value,
-            RoleName::Admin->value,
-            RoleName::Teacher->value,
-        ]);
+        return $this->managesQuiz($user, $quiz);
     }
 
     /**
@@ -94,15 +78,7 @@ class QuizPolicy extends BasePolicy
      */
     public function duplicate(User $user, Quiz $quiz): bool
     {
-        if (! $this->belongsToSameInstitution($user, $quiz)) {
-            return false;
-        }
-
-        return $user->hasAnyRole([
-            RoleName::SuperAdmin->value,
-            RoleName::Admin->value,
-            RoleName::Teacher->value,
-        ]);
+        return $this->managesQuiz($user, $quiz);
     }
 
     /**
@@ -110,15 +86,25 @@ class QuizPolicy extends BasePolicy
      */
     public function publish(User $user, Quiz $quiz): bool
     {
+        return $this->managesQuiz($user, $quiz);
+    }
+
+    private function managesQuiz(User $user, Quiz $quiz): bool
+    {
         if (! $this->belongsToSameInstitution($user, $quiz)) {
             return false;
         }
 
-        return $user->hasAnyRole([
-            RoleName::SuperAdmin->value,
-            RoleName::Admin->value,
-            RoleName::Teacher->value,
-        ]);
+        if ($user->hasAnyRole([RoleName::SuperAdmin->value, RoleName::Admin->value])) {
+            return true;
+        }
+
+        if ($user->hasRole(RoleName::Teacher->value)) {
+            return (int) $quiz->created_by === (int) $user->id
+                || ($quiz->schoolClass !== null && (int) $quiz->schoolClass->teacher_id === (int) $user->id);
+        }
+
+        return false;
     }
 
     /**

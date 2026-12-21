@@ -39,6 +39,11 @@
 
     <main id="main-content" tabindex="-1" class="mt-8 sm:mx-auto sm:w-full sm:max-w-md focus:outline-none">
         <div class="bg-white py-8 px-5 shadow-xl shadow-slate-200/50 rounded-2xl sm:px-10 border border-slate-200/80">
+            @if (session('warning'))
+                <div role="alert" class="mb-5 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900">
+                    {{ session('warning') }}
+                </div>
+            @endif
             {{ $slot ?? '' }}
             @yield('content')
         </div>
@@ -52,5 +57,12 @@
     </main>
 
     @livewireScripts
+    <script>
+        window.addEventListener('pageshow', (event) => {
+            if (event.persisted) {
+                window.location.reload();
+            }
+        });
+    </script>
 </body>
 </html>

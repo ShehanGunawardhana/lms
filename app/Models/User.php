@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Enums\ClassKind;
+use App\Enums\RoleName;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -149,6 +151,36 @@ class User extends Authenticatable
     public function taughtClasses(): HasMany
     {
         return $this->hasMany(SchoolClass::class, 'teacher_id');
+    }
+
+    public function teachesNurseryClasses(): bool
+    {
+        return $this->taughtClasses()
+            ->where('kind', ClassKind::NurseryGroup->value)
+            ->exists();
+    }
+
+    public function teachesInstituteClasses(): bool
+    {
+        return $this->taughtClasses()
+            ->where('kind', ClassKind::InstituteClass->value)
+            ->exists();
+    }
+
+    public function isNurseryOnlyTeacher(): bool
+    {
+        return $this->hasRole(RoleName::Teacher->value)
+            && ! $this->hasAnyRole([RoleName::SuperAdmin->value, RoleName::Admin->value])
+            && $this->teachesNurseryClasses()
+            && ! $this->teachesInstituteClasses();
+    }
+
+    public function isInstituteOnlyTeacher(): bool
+    {
+        return $this->hasRole(RoleName::Teacher->value)
+            && ! $this->hasAnyRole([RoleName::SuperAdmin->value, RoleName::Admin->value])
+            && $this->teachesInstituteClasses()
+            && ! $this->teachesNurseryClasses();
     }
 
     /**

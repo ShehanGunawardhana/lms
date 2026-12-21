@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Teacher;
 
 use App\Enums\AssignmentStatus;
+use App\Enums\ClassKind;
 use App\Enums\RoleName;
 use App\Models\Assignment;
 use App\Models\AssignmentAttachment;
@@ -117,6 +118,13 @@ class AssignmentManager extends Component
         'mp4' => 'Video (.mp4, .mov, .webm)',
     ];
 
+    public function mount(): void
+    {
+        /** @var User|null $user */
+        $user = auth()->user();
+        abort_if($user instanceof User && $user->isNurseryOnlyTeacher(), 403);
+    }
+
     public function updatingSearch(): void
     {
         $this->resetPage();
@@ -143,7 +151,10 @@ class AssignmentManager extends Component
 
         // Default to first accessible class
         $firstClass = SchoolClass::where('institution_id', $institutionId)
-            ->when(! $user->hasAnyRole([RoleName::SuperAdmin->value, RoleName::Admin->value]), fn ($q) => $q->where('teacher_id', $user->id))
+            ->when(
+                ! $user->hasAnyRole([RoleName::SuperAdmin->value, RoleName::Admin->value]),
+                fn ($q) => $q->where('teacher_id', $user->id)->where('kind', ClassKind::InstituteClass->value)
+            )
             ->first();
 
         $this->classId = $firstClass?->id;
@@ -631,7 +642,8 @@ class AssignmentManager extends Component
         // 1. Classes query for teacher filter dropdown
         $classesQuery = SchoolClass::where('institution_id', $institutionId)->orderBy('title');
         if (! $user->hasAnyRole([RoleName::SuperAdmin->value, RoleName::Admin->value])) {
-            $classesQuery->where('teacher_id', $user->id);
+            $classesQuery->where('teacher_id', $user->id)
+                ->where('kind', ClassKind::InstituteClass->value);
         }
         $classes = $classesQuery->get();
 
